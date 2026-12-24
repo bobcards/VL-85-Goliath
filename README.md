@@ -35,9 +35,7 @@ dotnet build -c Release -p:GameDir="D:\Games\Nuclear Option"
 
 `modelling/` holds the Python scripts that make the shapes, paint and sounds in `src/Assets`. They are there to show how those files were made. They measure themselves against a cockpit outline read from your own copy of the game, which is not included, so they do not run as they are.
 
-## AI assistance
-
-This mod was made with substantial AI assistance: the code, 3D shapes, paint and sounds were created with Claude.
+This mod was made with AI assistance.
 
 ## Game files
 
