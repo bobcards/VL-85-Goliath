@@ -12,7 +12,7 @@ A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans
 
 ![Battle damage](pictures/battle_damage.jpg)
 
-**This is a test version.** Hosting works, but it has not been tested with other players yet.
+**This is a test version.** Multiplayer has been tested with two copies of the game on one PC, but not yet over the internet.
 
 ## Install
 

@@ -40,4 +40,35 @@ namespace HeavyLift
         // A new drop starts the count of tries again; our own retry (one second) does not.
         public static void Opened(CargoRamp __instance, float duration) { if (duration > 1f && states.TryGetValue(__instance, out var s)) s.tries = 0; }
     }
+
+    // A load dropped in flight must not hit the aircraft it came from. The game only sees to that after the load has appeared, and on other
+    // players' screens leaves the turret out, which was enough to knock the tail off. Ours is told the moment the load appears.
+    static class Drop
+    {
+        public static void Appeared(Unit __instance)
+        {
+            if (!(__instance is GroundVehicle) && !(__instance is Container)) return;
+            foreach (var u in UnitRegistry.allUnits)
+                if (u is Aircraft a && !a.disabled && TandemController.IsOurs(a) && a.radarAlt > 5f && (a.transform.position - __instance.transform.position).sqrMagnitude < 35f * 35f)
+                    __instance.StartCoroutine(Apart(a, __instance));
+        }
+        static System.Collections.IEnumerator Apart(Aircraft a, Unit load)
+        {
+            var ours = Solid(a); var theirs = Solid(load);
+            Set(ours, theirs, true);
+            float t0 = Time.time; while (a != null && !a.disabled && (Time.time - t0 < 3f || (a.transform.position - load.transform.position).sqrMagnitude < 45f * 45f)) yield return new WaitForSeconds(0.5f);
+            Set(ours, theirs, false);
+        }
+        // In flight the parts of an aircraft are no longer children of it, so they are asked one by one.
+        static Collider[] Solid(Unit u)
+        {
+            var all = new System.Collections.Generic.HashSet<Collider>(u.GetComponentsInChildren<Collider>());
+            foreach (var p in u.partLookup) if (p != null && !p.IsDetached()) all.UnionWith(p.GetComponentsInChildren<Collider>());
+            all.RemoveWhere(c => !c.enabled); var x = new Collider[all.Count]; all.CopyTo(x); return x;
+        }
+        static void Set(Collider[] ours, Collider[] theirs, bool ignore)
+        {
+            foreach (var x in ours) if (x != null) foreach (var y in theirs) if (y != null) Physics.IgnoreCollision(x, y, ignore);
+        }
+    }
 }
