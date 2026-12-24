@@ -20,7 +20,7 @@ A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans
 2. Put `HeavyLift.dll` in `Nuclear Option/BepInEx/plugins/HeavyLift/`.
 3. Start the game. The aircraft is listed as VL-85 Goliath.
 
-**Multiplayer:** the host and every player need the same version of this mod, and the same other mods that add aircraft or weapons.
+**Multiplayer:** the host and every player need the same version of this mod, and the same other mods that add aircraft or weapons. You can leave it installed when you join servers without it; the Goliath is hidden there.
 
 Made for game version 0.35.4.
 

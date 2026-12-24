@@ -13,7 +13,7 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.6.6")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.6.7")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -43,6 +43,7 @@ namespace HeavyLift
             h.Patch(AccessTools.Method(typeof(CompoundHeloController), "FixedUpdate"), prefix: new HarmonyMethod(typeof(TandemController), nameof(TandemController.AutoThrust)));
             h.Patch(AccessTools.Method(typeof(CargoRamp), "FixedUpdate"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Tick))); h.Patch(AccessTools.Method(typeof(CargoRamp), "OpenDoor"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Opened)));
             foreach (var t in new[] { typeof(GroundVehicle), typeof(Container) }) h.Patch(AccessTools.Method(t, "InitializeUnit"), postfix: new HarmonyMethod(typeof(Drop), nameof(Drop.Appeared)));
+            Online.Install(h);
             Log.LogInfo("Heavy Lift loaded.");
         }
     }
@@ -91,13 +92,14 @@ namespace HeavyLift
                 if (Mathf.Abs(q.x) < 14f && Mathf.Abs(q.z) < 26f && Mathf.Abs(q.y) < 10f) { __result = false; return; }
             }
         }
-        // Offered wherever the Tarantula is.
+        // Offered wherever the Tarantula is, unless the server does not have the mod.
         public static void AddToHangar(Hangar __instance)
         {
             if (Builder.Def == null) return;
             var a = (AircraftDefinition[])Avail.GetValue(__instance);
-            if (a == null || !a.Contains(Builder.HullDef) || a.Contains(Builder.Def)) return;
-            Avail.SetValue(__instance, a.Append(Builder.Def).ToArray());
+            if (a == null || !a.Contains(Builder.HullDef)) return;
+            bool has = a.Contains(Builder.Def), offer = Online.Offered; if (has == offer) return;
+            Avail.SetValue(__instance, offer ? a.Append(Builder.Def).ToArray() : a.Where(d => d != Builder.Def).ToArray());
         }
     }
 
