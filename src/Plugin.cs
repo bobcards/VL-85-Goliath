@@ -13,7 +13,7 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.6.7")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.6.8")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -42,6 +42,7 @@ namespace HeavyLift
             h.Patch(AccessTools.Method(typeof(Transmission), "RequestPower"), prefix: new HarmonyMethod(typeof(Governor), nameof(Governor.Request)));
             h.Patch(AccessTools.Method(typeof(CompoundHeloController), "FixedUpdate"), prefix: new HarmonyMethod(typeof(TandemController), nameof(TandemController.AutoThrust)));
             h.Patch(AccessTools.Method(typeof(CargoRamp), "FixedUpdate"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Tick))); h.Patch(AccessTools.Method(typeof(CargoRamp), "OpenDoor"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Opened)));
+            h.Patch(AccessTools.Method(typeof(LandingGear), "BreakWheel"), postfix: new HarmonyMethod(typeof(Drop), nameof(Drop.LegOff)));
             foreach (var t in new[] { typeof(GroundVehicle), typeof(Container) }) h.Patch(AccessTools.Method(t, "InitializeUnit"), postfix: new HarmonyMethod(typeof(Drop), nameof(Drop.Appeared)));
             Online.Install(h);
             Log.LogInfo("Heavy Lift loaded.");

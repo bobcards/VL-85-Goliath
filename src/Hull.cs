@@ -99,7 +99,7 @@ namespace HeavyLift
             Cockpit(root);
             // Crew hatches in the old nose section are not part of this body.
             foreach (var n in new[] { "doorMount_FL", "doorMount_FR" }) foreach (var c in Find(root, n).GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
-            Trim(root);
+            Trim(root); EjectShapes(root);
             Plugin.Log.LogInfo($"New hull fitted: {used.Count} panels.");
         }
         // The cockpit's outside gets the body's paint, carried on line for line, and loses the edge that now lies under the body's skin.
@@ -216,6 +216,23 @@ namespace HeavyLift
                     if (mc.sharedMesh == null || mc.sharedMesh.name.StartsWith("hit_") || !mc.sharedMesh.isReadable) continue;
                     mc.sharedMesh = Hullable(mc.sharedMesh.vertices.Select(p => b.MultiplyPoint3x4(Inside(a.MultiplyPoint3x4(p)))).ToArray(), "hit_" + n);
                 }
+            }
+        }
+        // What flies off when the crew ejects needs a shape of its own, switched off until then. Without one the game stops halfway and leaves it hanging in the air.
+        public static void EjectShapes(Transform root)
+        {
+            foreach (var c in root.GetComponentsInChildren<Canopy>(true))
+            {
+                var t = c.ejectionTransform; if (t == null || c.ejectionCollider != null || (c.attachedPart != null && c.attachedPart.transform == t)) continue;
+                var b = new Bounds(); bool any = false;
+                foreach (var f in t.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (f.sharedMesh == null) continue; var m = f.sharedMesh.bounds;
+                    for (int i = 0; i < 8; i++) { var q = t.InverseTransformPoint(f.transform.TransformPoint(m.center + Vector3.Scale(m.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2 & 1) * 2 - 1)))); if (any) b.Encapsulate(q); else { b = new Bounds(q, Vector3.zero); any = true; } }
+                }
+                var box = t.gameObject.AddComponent<BoxCollider>(); if (any) { box.center = b.center; box.size = Vector3.Max(b.size, Vector3.one * 0.05f); }
+                // The crew door sits inside the new hull's solid shape and would jam against it, so it passes through.
+                box.isTrigger = c.attachedPart != null && c.attachedPart.name != "cockpit"; box.enabled = false; c.ejectionCollider = box;
             }
         }
         static Vector3 Inside(Vector3 p)

@@ -59,6 +59,12 @@ namespace HeavyLift
             float t0 = Time.time; while (a != null && !a.disabled && (Time.time - t0 < 3f || (a.transform.position - load.transform.position).sqrMagnitude < 45f * 45f)) yield return new WaitForSeconds(0.5f);
             Set(ours, theirs, false);
         }
+        // A leg that tears off starts inside the hull. The long legs would push the side panels loose, so it falls clear instead.
+        public static void LegOff(LandingGear __instance)
+        {
+            var part = R.Get<AeroPart>(__instance, "attachedPart"); var a = part != null ? part.parentUnit as Aircraft : null; var leg = R.Get<Transform>(__instance, "gearHinge");
+            if (a != null && leg != null && TandemController.IsOurs(a)) Set(Solid(a), leg.GetComponentsInChildren<Collider>(), true);
+        }
         // In flight the parts of an aircraft are no longer children of it, so they are asked one by one.
         static Collider[] Solid(Unit u)
         {
