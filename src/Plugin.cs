@@ -13,7 +13,7 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.6.9")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.7.1")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -27,7 +27,7 @@ namespace HeavyLift
             YawForce = Config.Bind("Controls", "YawForce", 42000f, "Extra sideways push at each rotor to turn, in newtons");
             TailArea = Config.Bind("Handling", "TailArea", 12f, "Square metres of tail surface that keeps the nose steady at speed; 0 is the old behaviour");
             Steadiness = Config.Bind("Handling", "Steadiness", 1f, "Hands-off help: 0 is none, 1 is normal, 2 is strong");
-            JetThrust = Config.Bind("Power", "JetThrust", 75000f, "Thrust of each turbofan in newtons");
+            JetThrust = Config.Bind("Power", "CruiseJetThrust", 55000f, "Thrust of each turbofan in newtons");
             LiftNumber = Config.Bind("Power", "RotorLift", 0.17f, "Lift strength of each rotor blade");
             var h = new Harmony("custom.heavylift");
             h.Patch(AccessTools.Method(typeof(Encyclopedia), "AfterLoad", Type.EmptyTypes), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.AddAircraft)));
@@ -39,6 +39,7 @@ namespace HeavyLift
             h.Patch(AccessTools.Method(typeof(WeaponManager), "UpdateColorables"), postfix: new HarmonyMethod(typeof(Hull), nameof(Hull.Tint)));
             h.Patch(AccessTools.Method(typeof(AeroPart), "CheckAttachment"), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.HeldRudder)));
             h.Patch(AccessTools.Method(typeof(SwashRotor), "CheckCollisions"), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.OwnHub)));
+            RotorWatch.Fit(h); Crash.Fit(h);
             h.Patch(AccessTools.Method(typeof(Transmission), "RequestPower"), prefix: new HarmonyMethod(typeof(Governor), nameof(Governor.Request)));
             h.Patch(AccessTools.Method(typeof(CompoundHeloController), "FixedUpdate"), prefix: new HarmonyMethod(typeof(TandemController), nameof(TandemController.AutoThrust)));
             h.Patch(AccessTools.Method(typeof(CargoRamp), "FixedUpdate"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Tick))); h.Patch(AccessTools.Method(typeof(CargoRamp), "OpenDoor"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Opened)));
@@ -118,7 +119,7 @@ namespace HeavyLift
     {
         public static AircraftDefinition Def, HullDef;
         static GameObject holder;
-        const float BladeLength = 15f, RPM = 134f;
+        const float BladeLength = 15f; public const float RPM = 134f; const int Blades = 6;
 
         static Transform Find(Transform t, string n) =>
             t.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == n) ?? throw new Exception("part not found: " + n);
@@ -170,9 +171,9 @@ namespace HeavyLift
             foreach (var side in new[] { -1, 1 })
             {
                 var mount = Find(root, side < 0 ? "wing1_RL" : "wing1_RR").GetComponent<AeroPart>();
-                var e = Graft(jet, "engine2", mount, side < 0 ? "jet_L" : "jet_R", new Vector3(side * 3.35f, 1.75f, -10.2f), ac, root);
-                e.localScale = Vector3.one * 0.62f;
-                var p = e.GetComponent<AeroPart>(); p.mass = 1800f; p.dragArea = 0.4f;
+                var e = Graft(jet, "engine2", mount, side < 0 ? "jet_L" : "jet_R", new Vector3(side * 3.22f, 1.75f, -10.2f), ac, root);
+                e.localScale = Vector3.one * 0.53f;
+                var p = e.GetComponent<AeroPart>(); p.mass = 1350f; p.dragArea = 0.3f;
                 p.Joints = new[] { Joint(mount, 500000f) };
                 var tf = e.GetComponentInChildren<Turbofan>(true); tf.staticThrust = Plugin.JetThrust.Value;
             }
@@ -207,7 +208,7 @@ namespace HeavyLift
                     var s = old.GetValue(i); var cast = new GameObject("thrustDir").transform; cast.SetParent(r, false); cast.localRotation = Quaternion.Euler(-90, 0, 0);
                     R.Set(s, "thrustSourceObject", r.gameObject); R.Set(s, "castTransform", cast); R.Set(s, "maxThrust", 300000f); a.SetValue(s, i++);
                 }
-                R.Set(dw, "downwashSources", a);
+                R.Set(dw, "downwashSources", a); Wash.Fit(dw);
             }
             var ds = AccessTools.Field(typeof(Aircraft), "dopplerSounds");
             if (ds?.GetValue(ac) is List<AudioSource> dl) dl.RemoveAll(x => x == null);
@@ -225,7 +226,7 @@ namespace HeavyLift
             R.Set(chc, "aircraft", ac); R.Set(chc, "failsafeSources", new UnitPart[] { Find(root, "jet_L").GetComponent<UnitPart>(), Find(root, "jet_R").GetComponent<UnitPart>() });
             go.AddComponent<TandemController>();
 
-            // 6. One big bay: 4.5 x 4.5 x 16 m and 45 t, or five infantry squads. The Tarantula's front and rear halves blocked the whole bay, so they go.
+            // 6. One big bay: 4.5 x 4.5 x 16 m and 40 t, or five infantry squads. The Tarantula's front and rear halves blocked the whole bay, so they go.
             var wmb = go.GetComponentInChildren<WeaponManager>(true); var was = wmb.hardpointSets; var kept = Enumerable.Range(0, was.Length).Where(i => !was[i].name.StartsWith("Cargo Bay") || was[i].name == "Cargo Bay").ToList();
             Halves = Enumerable.Range(0, was.Length).Except(kept).OrderByDescending(i => i).ToList(); if (Halves.Count != 2) throw new Exception("cargo bay halves not found");
             var sets = wmb.hardpointSets = kept.Select(i => was[i]).ToArray();
@@ -234,7 +235,7 @@ namespace HeavyLift
             {
                 if (!hs.name.StartsWith("Cargo Bay")) continue;
                 const float z = -0.11f;
-                hs.massLimit = 45000f; hs.dimensions = new Vector3(4.5f, 4.5f, 16f);
+                hs.massLimit = 40000f; hs.dimensions = new Vector3(4.5f, 4.5f, 16f);
                 foreach (var hp in hs.hardpoints)
                 {
                     var q = root.InverseTransformPoint(hp.transform.position); Plugin.Log.LogInfo($"{hs.name}: mount {hp.transform.name} moved from z={q.z:0.00} to {z:0.00}");
@@ -253,7 +254,7 @@ namespace HeavyLift
                 if (AccessTools.Field(typeof(UnitPart), "damageMaterial").GetValue(p) is DamageMaterial dm && dm.renderers != null) dm.renderers.RemoveAll(x => x == null);
             // Vehicles that are normally too heavy for the sling.
             HeavyLoads.Defs = enc.vehicles.Where(v => v != null && v.unitPrefab != null && !v.CanSlingLoad && v.unitPrefab.GetComponent<Unit>().GetPrefabMass() is float w && w > 20000f && w < 46000f).ToList();
-            Plugin.Log.LogInfo("Extra sling loads: " + string.Join(", ", HeavyLoads.Defs.Select(v => v.unitName)));
+            Plugin.Log.LogInfo("Extra sling loads: " + string.Join(", ", HeavyLoads.Defs.Select(v => $"{v.unitName} {v.unitPrefab.GetComponent<Unit>().GetPrefabMass():0} kg")));
 
             // 7. Its own entry in the game's list.
             var id = go.GetComponent<Mirage.NetworkIdentity>(); id.PrefabHash = 0x48565931;
@@ -263,7 +264,7 @@ namespace HeavyLift
             d.description = "TEST VERSION. Tandem-rotor heavy lifter with two turbofans for cruise. Built to carry what the Tarantula can't, well behind the front line.";
             d.aircraftParameters = UnityEngine.Object.Instantiate(HullDef.aircraftParameters); d.aircraftParameters.aircraftName = d.unitName; d.aircraftParameters.rankRequired = 3;   // the Tarantula is 2, the Mercator 4
             Systems.Instruments(d.aircraftParameters, D("UtilityHelo1").aircraftParameters, root, holder.transform);
-            d.aircraftInfo = new AircraftInfo { emptyWeight = 0, maxSpeed = 480, stallSpeed = 0, maneuverability = 2, maxWeight = 88000 };
+            d.aircraftInfo = new AircraftInfo { emptyWeight = 0, maxSpeed = 480, stallSpeed = 0, maneuverability = 2, maxWeight = 80000 };
             foreach (var l in d.aircraftParameters.StandardLoadouts) Pad(l.loadout); Pad(d.aircraftParameters.DefaultPlayerLoadout);
             ((Unit)ac).definition = d;
             d.aircraftInfo.emptyWeight = go.GetComponentsInChildren<UnitPart>(true).Sum(p => p.mass);
@@ -320,24 +321,24 @@ namespace HeavyLift
             var h = vis.Find("hinge3");
             foreach (var n in new[] { "hinge1", "hinge2" }) UnityEngine.Object.DestroyImmediate(vis.Find(n).gameObject);
             var blades = new List<SwashRotor>();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < Blades; i++)
             {
                 var b = i == 0 ? h : UnityEngine.Object.Instantiate(h.gameObject, vis, false).transform;
                 b.name = "hinge" + (i + 1);
-                var dir = Quaternion.Euler(0, 90f * i, 0) * Vector3.forward;
+                var dir = Quaternion.Euler(0, 360f / Blades * i, 0) * Vector3.forward;
                 b.localPosition = dir * 1.078f; b.localRotation = Quaternion.LookRotation(dir, Vector3.up);
                 blades.Add(b.GetComponentInChildren<SwashRotor>(true));
             }
             foreach (var s in blades)
             {
                 foreach (var c in s.GetComponents<Collider>()) UnityEngine.Object.DestroyImmediate(c);
-                s.transform.Find("segment1").localScale = new Vector3(2.2f, 2f, BladeLength / 6.9f);
+                s.transform.Find("segment1").localScale = new Vector3(1.75f, 1.8f, BladeLength / 6.9f);
             }
-            float k = Plugin.LiftNumber.Value / 0.03f;
+            float each = Plugin.LiftNumber.Value * 4f / Blades, k = each / 0.03f;      // the setting is for four wide blades; six narrower ones share the same work
             void S(string f, object v) => R.Set(rs, f, v);
             S("transmission", tr); S("rotors", blades.ToArray()); S("rotorHinges", Array.CreateInstance(AccessTools.Field(typeof(RotorShaft), "rotorHinges").FieldType.GetElementType(), 0));
-            S("bladeLength", BladeLength); S("bladeMass", 450f); S("flapSpringUp", 1450000f); S("flapSpringDown", 1450000f); S("flapDamp", 187000f);
-            S("liftNumber", Plugin.LiftNumber.Value); S("dragBase", 0.003f * k * 0.8f); S("dragExponent", 0.4f * k * 0.8f);
+            S("bladeLength", BladeLength); S("bladeMass", 330f); S("flapSpringUp", 1060000f); S("flapSpringDown", 1060000f); S("flapDamp", 137000f);
+            S("liftNumber", each); S("dragBase", 0.003f * k * 0.8f); S("dragExponent", 0.4f * k * 0.8f);
             S("yawCollective", 0f); S("collectiveMin", -0.1f - TandemController.Reach); S("torqueLimit", 1600000f); S("shaftFriction", 8000f); S("nominalPower", 11800000f); S("nominalRPM", RPM); S("debug", false);
             S("pitch", 0.75f);
             return hub;
@@ -429,17 +430,18 @@ namespace HeavyLift
         {
             var e = transform.eulerAngles; float down = Deg(e.x), bank = Deg(e.z); bool hover = R.Get<bool>(R.Get<object>(filter, "autoHover"), "Active");
             if (hover || ac.radarAlt < 1.5f) { holdHeading = holdNose = Steadying = false; calm = 0; return; }
-            // Light help only: the aircraft stays as you leave it, dive or turn included. Nothing pulls the nose back to level.
-            const float free = 0.04f; bool pitchFree = Mathf.Abs(c.pitch) < free, rollFree = Mathf.Abs(c.roll) < free, yawFree = Mathf.Abs(c.yaw) < free; var spin = transform.InverseTransformDirection(ac.rb.angularVelocity);
-            Steadying = pitchFree && rollFree && yawFree; calm = Steadying ? Mathf.MoveTowards(calm, 1f, Time.fixedDeltaTime) : 0f; float help = calm * Plugin.Steadiness.Value;
-            // The nose is remembered once it has stopped moving, so letting go never makes it spring back.
-            if (!pitchFree || Mathf.Abs(bank) > 30f || Mathf.Abs(down) > 75f) holdNose = false;
-            else { if (!holdNose && Mathf.Abs(spin.x) < 0.03f) { holdNose = true; nose = down; } if (holdNose) c.pitch = Mathf.Clamp((nose - down) * 0.02f, -0.12f, 0.12f) * help; }
-            // Nearly level wings ease the rest of the way; a real bank is left alone.
-            if (rollFree && Mathf.Abs(bank) < 15f) c.roll = Mathf.Clamp(bank * 0.02f, -0.15f, 0.15f) * help;
-            if (!yawFree || !rollFree || Mathf.Abs(bank) > 4f) holdHeading = false;
-            else { if (!holdHeading && Mathf.Abs(spin.y) < 0.03f) { holdHeading = true; heading = e.y; } if (holdHeading) c.yaw = Mathf.Clamp(Mathf.DeltaAngle(e.y, heading) * 0.02f, -0.12f, 0.12f) * help; }
+            // Hands off, it stays exactly as you left it: nose, bank and all. Nothing levels it for you. This only stops the slow drift that would follow.
+            const float free = 0.04f; Steadying = Mathf.Abs(c.pitch) < free && Mathf.Abs(c.roll) < free && Mathf.Abs(c.yaw) < free; var spin = transform.InverseTransformDirection(ac.rb.angularVelocity);
+            if (!Steadying) { calm = 0f; holdNose = holdHeading = false; return; }
+            // It takes note of where you left it only once it has stopped moving, and until the help is fully in it keeps following, so there is never a tug back.
+            bool still = Mathf.Abs(spin.x) < 0.03f && Mathf.Abs(spin.y) < 0.05f && Mathf.Abs(spin.z) < 0.03f; calm = calm >= 1f || still ? Mathf.MoveTowards(calm, 1f, Time.fixedDeltaTime) : 0f;
+            if (calm < 1f || Mathf.Abs(bank) > 45f || Mathf.Abs(down) > 75f) { nose = down; tilt = bank; heading = e.y; push = 0f; return; }
+            push = Mathf.MoveTowards(push, Plugin.Steadiness.Value, Time.fixedDeltaTime * 0.5f); holdNose = Mathf.Abs(tilt) < 30f; holdHeading = Mathf.Abs(tilt) < 2f;
+            if (holdNose) c.pitch = Mathf.Clamp((nose - down) * 0.02f, -0.12f, 0.12f) * push;
+            c.roll = Mathf.Clamp((bank - tilt) * 0.02f, -0.12f, 0.12f) * push;
+            if (holdHeading) c.yaw = Mathf.Clamp(Mathf.DeltaAngle(e.y, heading) * 0.02f, -0.12f, 0.12f) * push;
         }
+        float tilt, push;
         // Auto Thrust: the jets come in only on a clear nose-down push and go out again as soon as the pilot slows down.
         // Below 215 km/h it is a helicopter: jets only while the nose is held well down. Above that they hold the cruise until the nose comes up.
         static readonly FieldInfo ModeOf = AccessTools.Field(typeof(CompoundHeloController), "thrustMode"), TargetOf = AccessTools.Field(typeof(CompoundHeloController), "inputTarget"); static readonly AccessTools.FieldRef<CompoundHeloController, Aircraft> Craft = AccessTools.FieldRefAccess<CompoundHeloController, Aircraft>("aircraft");
@@ -470,14 +472,53 @@ namespace HeavyLift
             var air = ac.rb.linearVelocity; float along = Vector3.Dot(air, transform.forward); if (along < 5f) return;
             hull.rb.AddForceAtPosition(-transform.forward * coast * Mathf.Min(0.5f * 1.225f * ac.airDensity / 1.225f * along * along * 17f, tonnes * 9.81f * 0.10f), transform.TransformPoint(middle));
         }
-        // Past about 380 km/h the blades swinging forward near the speed of sound, and their drag climbs steeply. This is what sets the top speed, about 480 km/h.
+        // In fast flight the rotors turn slower, so the blades swinging forward stay below the speed of sound; the jets do the pushing. Every player's copy works this out from the speed alone.
+        static readonly FieldInfo Working = AccessTools.Field(typeof(RotorShaft), "angularSpeedNominal"); public float Turning { get; private set; } = 1f; public static float SlowTo = 0.82f;
+        void SlowRotors(float ahead)
+        {
+            Turning = Mathf.MoveTowards(Turning, Mathf.Lerp(1f, SlowTo, Mathf.InverseLerp(95f, 122f, ahead)), Time.fixedDeltaTime * 0.03f);
+            foreach (var s in new[] { front, rear }) if (s != null) Working.SetValue(s, Builder.RPM * 0.10472f * Turning);
+        }
+        // Past about 430 km/h the blades swinging forward near the speed of sound, and their drag climbs steeply. This is what sets the top speed, about 480 km/h.
         void TipDrag()
         {
             if (hull is null) hull = ac.partLookup.FirstOrDefault(p => p != null && p.name.StartsWith("HeavyLiftTandem1")); if (hull == null || hull.rb == null || !ac.LocalSim || tonnes <= 0f || middle == Vector3.zero) return;
-            var air = ac.rb.linearVelocity; float over = Vector3.Dot(air, transform.forward) - 105f; if (over <= 0f) return;
+            var air = ac.rb.linearVelocity; float over = Vector3.Dot(air, transform.forward) - 120f; if (over <= 0f) return;
             float turning = Mathf.Clamp01((front.GetRPMRatio() + rear.GetRPMRatio()) * 0.5f);
-            hull.rb.AddForceAtPosition(-transform.forward * Mathf.Min(86f * over * over * turning * ac.airDensity / LevelInfo.GetAirDensity(0f), tonnes * 9.81f * 0.6f), transform.TransformPoint(middle));
+            hull.rb.AddForceAtPosition(-transform.forward * Mathf.Min(164f * over * over * turning * ac.airDensity / LevelInfo.GetAirDensity(0f), tonnes * 9.81f * 0.6f), transform.TransformPoint(middle));
         }
+        // The pylons and rear engine mounts are the Tarantula's wings underneath: 52 square metres that held up more than half the weight with the lever right down, so it glided
+        // like an aeroplane. They still steady the nose, but their lift is taken away again: a helicopter is carried by its rotors.
+        public static bool WingsLift = false; public float WingLift { get; private set; } AeroPart[] wings; Airfoil[] foils; static readonly FieldInfo FoilOf = AccessTools.Field(typeof(AeroPart), "airfoil"), Works = AccessTools.Field(typeof(AeroPart), "wingEffectiveness");
+        void NoWings(float tail)
+        {
+            if (!ac.LocalSim || tonnes <= 0f || middle == Vector3.zero || hull == null || hull.rb == null) return;
+            if (wings == null) { foils = (((Unit)ac).definition as AircraftDefinition).aircraftParameters.airfoils; wings = ac.partLookup.OfType<AeroPart>().Where(p => p != null && p.name.StartsWith("wing1_") && p.WingArea > 0f && (int)FoilOf.GetValue(p) >= 0).ToArray(); }
+            float sum = tail;
+            foreach (var w in wings)
+            {
+                if (w == null || w.rb == null || w.IsDetached() || w.LiftNormal == null) continue; var v = w.rb.linearVelocity; if (v.sqrMagnitude < 25f) continue;
+                var n = w.LiftNormal; var l = n.InverseTransformDirection(v); float c = foils[(int)FoilOf.GetValue(w)].liftCoef.Evaluate(Mathf.Atan2(l.y, l.z));
+                sum += Vector3.Dot(-Vector3.Cross(v, n.right).normalized * (c * ac.airDensity * v.sqrMagnitude * 0.5f * w.WingArea * (float)Works.GetValue(w)), transform.up);
+            }
+            WingLift = sum;
+            if (!WingsLift) hull.rb.AddForceAtPosition(-transform.up * sum, transform.TransformPoint(middle));
+        }
+        // Coming straight down into the rotors' own air. It starts when the sink passes about half the speed at which the rotors push air down, which grows with weight.
+        // Once caught, more lever only stirs the air harder: lift alone does not get the aircraft out, flying forward does. The rotors also shake when they work near their limits.
+        float caught, stirred;
+        void OwnAir(float load, Vector3 flow)
+        {
+            if (!ac.LocalSim || tonnes <= 0f) return; float thin = Mathf.Max(0.4f, 1.225f * ac.airDensity / LevelInfo.GetAirDensity(0f)), down = Mathf.Sqrt(Mathf.Max(tonnes, 30000f) * 9.81f * 0.5f / (2f * thin * 707f)), dt = Time.fixedDeltaTime;
+            float across = new Vector2(flow.x, flow.z).magnitude, trap = Mathf.InverseLerp(0.5f, 0.75f, -flow.y / down) * (1f - Mathf.InverseLerp(0.5f, 1f, across / down)) * Mathf.InverseLerp(5f, 15f, ac.radarAlt);
+            caught = Mathf.MoveTowards(caught, trap, dt * (trap > caught ? 0.5f : 0.7f));
+            float past = Mathf.InverseLerp(1.2f, 1.5f, -flow.y / down);      // falling faster than this it drops out of the bottom of the stirred air, so the sink levels off
+            stirred = caught > 0.2f ? Mathf.Clamp(stirred + (load - Mathf.Lerp(0.93f, 1.15f, past)) * caught * 3f * dt, 0f, 4f) : Mathf.MoveTowards(stirred, 0f, dt * 3f);
+            foreach (var s in new[] { front, rear }) if (s != null) { RingNow.SetValue(s, caught); RingPower.SetValue(s, down * (0.4f + stirred + (s == front ? 0.1f : -0.1f) * Mathf.Sin(Time.time * 4.1f))); }
+            float slow = Mathf.InverseLerp(4f, 9f, flow.z) * (1f - Mathf.InverseLerp(14f, 22f, flow.z)) * 0.003f, hard = Mathf.InverseLerp(1.9f, 2.8f, load) * 0.006f, fast = Mathf.InverseLerp(125f, 140f, flow.z) * 0.003f;
+            float shake = ac.radarAlt > 3f ? Mathf.Max(slow, hard, fast) + caught * 0.01f : 0f; if (shake > 0.0005f) ac.ShakeAircraft(shake, 0f);
+        }
+        static readonly FieldInfo RingNow = AccessTools.Field(typeof(RotorShaft), "VRSSmoothed"), RingPower = AccessTools.Field(typeof(RotorShaft), "VRSStrength");
         // Weight on the controls: the stick asks for calmer turns than on a small helicopter, and the aircraft takes a moment to start and to stop them.
         Vector3 heft;
         void Heft(ControlInputs c, HeloControlsFilter filter)
@@ -541,7 +582,7 @@ namespace HeavyLift
                 if (looks > 5) roped = true;
             }
             // Rotor governor: air rushing up through the blades in a hard pull must not spin them far past their working speed.
-            if (ac.LocalSim) foreach (var s in new[] { front, rear }) if (s != null && s.GetRPMRatio() > 1.06f) { float w = (float)Spin.GetValue(s), top = w / s.GetRPMRatio() * 1.06f; Spin.SetValue(s, Mathf.Lerp(w, top, Time.fixedDeltaTime * 12f)); }
+            foreach (var s in new[] { front, rear }) if (s != null && s.GetRPMRatio() > 1.06f) { float w = (float)Spin.GetValue(s), top = w / s.GetRPMRatio() * 1.06f; Spin.SetValue(s, Mathf.Lerp(w, top, Time.fixedDeltaTime * 12f)); }
             // Pull limit: the stick's nose-up half fades out as the load nears 3.5 g or the belly turns into the wind, and past that the nose is eased down.
             float stick = input.pitch, load = (front.GetThrust() + rear.GetThrust()) / (Mathf.Max(tonnes, 20000f) * 9.81f); var flow = transform.InverseTransformDirection(ac.rb.linearVelocity);
             if (ac.radarAlt > 3f && flow.z > 25f)
@@ -553,6 +594,7 @@ namespace HeavyLift
             if (stick < 0f) stick *= 1f - guard; stick = Mathf.Min(1f, stick + Mathf.InverseLerp(0.6f, 1f, guard) * 0.4f);
             // At speed a fast nose-up swing is damped, so a hard pull builds up instead of snapping.
             float swing = -transform.InverseTransformDirection(ac.rb.angularVelocity).x; if (flow.z > 40f && swing > 0.2f) stick = Mathf.Min(1f, stick + Mathf.Clamp((swing - 0.2f) * 2.5f, 0f, 0.8f) * Mathf.InverseLerp(40f, 90f, flow.z));
+            OwnAir(load, flow); SlowRotors(flow.z);
             float d = Plugin.PitchMix.Value * stick, y = Plugin.YawMix.Value * input.yaw;
             // Above about 2 g of rotor lift the blades are eased off, as the pilot of a 40 tonne helicopter would.
             float pull = (front.GetThrust() + rear.GetThrust()) / (Mathf.Max(tonnes, 20000f) * 9.81f), over = Mathf.Clamp01((pull - 2.0f) / 1.8f) * 0.9f; relief = Mathf.MoveTowards(relief, over, Time.fixedDeltaTime * (over > relief ? 5f : 0.8f));
@@ -561,6 +603,7 @@ namespace HeavyLift
             float quick = Mathf.InverseLerp(25f, 60f, flow.z), spareR = Mathf.Max(cr - 1.1f, 0f) * quick, spareF = Mathf.Max(cf - 1.1f, 0f) * quick; cf -= spareR; cr -= spareF;
             // The nose coming up by itself, with the stick left alone or held forward: both rotors ease off until it stops.
             rearing = Mathf.MoveTowards(rearing, input.pitch > -0.05f ? Mathf.Clamp((swing - 0.08f) * 2.5f, 0f, 0.7f) * quick : 0f, Time.fixedDeltaTime * 3f); cf -= rearing; cr -= rearing * 0.4f;
+            float tailUp = 0f;
             if (Plugin.TailArea.Value > 0f)
             {
                 // Fast flight needs so little rotor pitch that one rotor soon hits its stop. What it can't give, the other one takes over.
@@ -569,7 +612,7 @@ namespace HeavyLift
                 if (ac.LocalSim && rp != null && rp.rb != null && !rp.IsDetached())
                 {
                     var at = rear.transform.position; var air = transform.InverseTransformDirection(rp.rb.GetPointVelocity(at)); float q = 0.5f * 1.2f * ac.airDensity * (air.y * air.y + air.z * air.z);
-                    if (air.z > 15f) rp.rb.AddForceAtPosition(transform.up * (q * Plugin.TailArea.Value * 4f * Mathf.Clamp(Mathf.Atan2(-air.y, air.z), -0.25f, 0.25f)), at);
+                    if (air.z > 15f) { tailUp = q * Plugin.TailArea.Value * 4f * Mathf.Clamp(Mathf.Atan2(-air.y, air.z), -0.25f, 0.25f); rp.rb.AddForceAtPosition(transform.up * tailUp, at); }
                 }
             }
             f.throttle = Reach + Mathf.Clamp(cf, -below, 1.1f); r.throttle = Reach + Mathf.Clamp(cr, -below, 1.1f);
@@ -588,7 +631,7 @@ namespace HeavyLift
             }
             // The jets build up over several seconds and are held back at low speed, so 40 tonnes gathers way like 40 tonnes. Full thrust at cruise keeps the top speed.
             if (fp != null && Time.time > nextWeigh) { nextWeigh = Time.time + 1f; tonnes = 0; rollMass = 0; var sum = Vector3.zero; foreach (var p in ac.partLookup) if (p != null && !p.IsDetached()) { tonnes += p.mass; if (p.rb != null) { sum += p.mass * transform.InverseTransformPoint(p.rb.worldCenterOfMass); var q = transform.InverseTransformPoint(p.rb.worldCenterOfMass) - transform.InverseTransformPoint(ac.rb.worldCenterOfMass); rollMass += p.mass * (q.x * q.x + q.y * q.y + 0.8f); } } if (tonnes > 0f) middle = sum / tonnes; }
-            fwd = Mathf.Min(fwd, Mathf.Clamp01(tonnes * 1.3f / (2f * Plugin.JetThrust.Value) + Mathf.InverseLerp(40f, 125f, v))); push2 = Mathf.MoveTowards(push2, fwd, Time.fixedDeltaTime * (fwd > push2 ? 0.12f : 0.5f)); fwd = push2; Coast(fwd, rev); TipDrag();
+            fwd = Mathf.Min(fwd, Mathf.Clamp01(tonnes * 1.3f / (2f * Plugin.JetThrust.Value) + Mathf.InverseLerp(40f, 125f, v))); push2 = Mathf.MoveTowards(push2, fwd, Time.fixedDeltaTime * (fwd > push2 ? 0.12f : 0.5f)); fwd = push2; Coast(fwd, rev); TipDrag(); NoWings(tailUp);
             // Reverse lets go in a hard turn, a hard pull or a fast sink, where it would bleed off the speed that keeps the aircraft up.
             float lean = Vector3.Angle(transform.up, Vector3.up), pulling = Mathf.Abs(transform.InverseTransformDirection(ac.rb.angularVelocity).x), sinking = ac.radarAlt > 3f ? -ac.rb.linearVelocity.y : 0f;
             float safe = Mathf.Min(1f - Mathf.InverseLerp(20f, 40f, lean), 1f - Mathf.InverseLerp(0.2f, 0.45f, pulling), 1f - Mathf.InverseLerp(6f, 12f, sinking)); revSafe = Mathf.MoveTowards(revSafe, safe, Time.fixedDeltaTime * (safe < revSafe ? 3f : 0.4f)); ReverseHeld = rev > 0.05f && revSafe < 0.6f;

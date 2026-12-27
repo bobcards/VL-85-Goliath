@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -24,6 +25,28 @@ namespace HeavyLift
             float low = Aim - now, ask = u.watts + Firm * Inertia(s) * n * n * low + Mathf.Max(0f, low - 0.03f) * 30f * Power(s);
             powerRequested = Mathf.Clamp(ask, 0f, Power(s) * 1.1f);
         }
+    }
+
+    // The rotors turn slower in fast flight on purpose. The cockpit warning and the game's autopilot compare them with a fixed speed and took that for failing rotors, so their limits follow along.
+    static class RotorWatch
+    {
+        public static void Fit(Harmony h)
+        {
+            void On(Type t, string method, string with)
+            {
+                try { h.Patch(AccessTools.GetDeclaredMethods(t).Single(m => m.Name == method), prefix: new HarmonyMethod(typeof(RotorWatch), with)); } catch (Exception x) { Plugin.Log.LogWarning($"Rotor speed limit in {t.Name}.{method} left as it was: {x.Message}"); }
+            }
+            On(typeof(RPMGauge), "Refresh", nameof(Gauge)); On(typeof(NuclearOption.PhysicalHUD.PhysicalRPMGauge), "Refresh", nameof(Glass));
+            On(typeof(AutopilotHelo), "BoresightAim", nameof(Pilot)); On(typeof(AutopilotHelo), "AutoAim", nameof(Pilot));
+        }
+        static bool Slowed(Aircraft a, out float turning)
+        {
+            turning = 1f; if (a == null || !TandemController.IsOurs(a)) return false;
+            var c = a.GetComponentInChildren<TandemController>(); if (c == null) return false; turning = c.Turning; return true;
+        }
+        public static void Gauge(Aircraft ___aircraft, ref float ___warningThreshold, ref float ___maxRPM) { if (Slowed(___aircraft, out float t)) { ___warningThreshold = 120f * t; ___maxRPM = Builder.RPM * t; } }
+        public static void Glass(Aircraft ___aircraft, ref float ___rpmWarningThreshold, ref float ___maxRpm) { if (Slowed(___aircraft, out float t)) { ___rpmWarningThreshold = 120f * t; ___maxRpm = Builder.RPM * t; } }
+        public static void Pilot(Aircraft ___aircraft, ref float ___nominalRPM) { if (Slowed(___aircraft, out float t)) ___nominalRPM = Builder.RPM * 1.06f * 0.92f * t; }
     }
 
     // A slow, heavy blade slap in place of the light helicopter's rotor sound, and a turbine note that stays put when the power changes.

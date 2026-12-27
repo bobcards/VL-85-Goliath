@@ -5,6 +5,8 @@ A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans
 ![The Goliath in flight](pictures/goliath.jpg)
 
 - Fits between the Tarantula and the Mercator: more lift, a bigger bay and a wider ramp than the Tarantula
+- Carries up to 40 tonnes, 80 tonnes in total
+- Six-blade rotors that slow down at high speed
 - Lifts heavy vehicles on the sling
 - Four pylons and a chin gun
 - Its own cockpit computer, start-up screen and map icon

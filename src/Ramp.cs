@@ -49,8 +49,40 @@ namespace HeavyLift
         {
             if (!(__instance is GroundVehicle) && !(__instance is Container)) return;
             foreach (var u in UnitRegistry.allUnits)
-                if (u is Aircraft a && !a.disabled && TandemController.IsOurs(a) && a.radarAlt > 5f && (a.transform.position - __instance.transform.position).sqrMagnitude < 35f * 35f)
-                    __instance.StartCoroutine(Apart(a, __instance));
+                if (u is Aircraft a && !a.disabled && TandemController.IsOurs(a) && (a.transform.position - __instance.transform.position).sqrMagnitude < 35f * 35f)
+                {
+                    if (a.radarAlt > 5f) __instance.StartCoroutine(Apart(a, __instance));
+                    else if (OnGround && Inside(a, __instance)) __instance.StartCoroutine(DownRamp(a, __instance));
+                }
+        }
+        // On the ground a tall or long vehicle tips as it goes over the edge of the ramp, and its roof used to jam under the tail.
+        // It still rolls over the floor and the ramp, but the rest of the hull lets it through until it is clear.
+        internal static bool OnGround = true;
+        internal static bool Inside(Aircraft a, Unit load)
+        {
+            var bay = Bay(a); if (bay == null) return false; var at = bay.InverseTransformPoint(load.transform.position);
+            return Mathf.Abs(at.x) < 2.5f && Mathf.Abs(at.y) < 5f && at.z < 9f && at.z > -14f;
+        }
+        internal static Transform Bay(Aircraft a) { foreach (var hs in a.weaponManager.hardpointSets) if (hs.name == "Cargo Bay") return hs.hardpoints[0].transform; return null; }
+        internal static System.Collections.Generic.HashSet<Collider> Floor(Aircraft a, Collider[] ours)
+        {
+            var floor = new System.Collections.Generic.HashSet<Collider>(); var bay = Bay(a);
+            foreach (var c in ours) if (c != null && c.GetComponentInParent<UnitPart>() is UnitPart p && p.name == "ramp") floor.Add(c);
+            // a ray that starts inside a solid does not strike it, so only what is truly underfoot is found
+            for (float z = -8f; z <= 8f; z += 1f) for (float x = -1.2f; x <= 1.3f; x += 1.2f)
+            {
+                var ray = new Ray(bay.TransformPoint(new Vector3(x, 0.4f, z)), -bay.up); Collider best = null; float near = 1f;
+                foreach (var c in ours) if (c != null && c.Raycast(ray, out var hit, near)) { near = hit.distance; best = c; }
+                if (best != null) floor.Add(best);
+            }
+            return floor;
+        }
+        static System.Collections.IEnumerator DownRamp(Aircraft a, Unit load)
+        {
+            var ours = Solid(a); var floor = Floor(a, ours); var rest = Array.FindAll(ours, c => !floor.Contains(c)); var theirs = Solid(load);
+            Set(rest, theirs, true);
+            while (a != null && !a.disabled && load != null && (a.transform.position - load.transform.position).sqrMagnitude < 24f * 24f) yield return new WaitForSeconds(0.5f);
+            Set(rest, theirs, false);
         }
         static System.Collections.IEnumerator Apart(Aircraft a, Unit load)
         {
@@ -66,7 +98,7 @@ namespace HeavyLift
             if (a != null && leg != null && TandemController.IsOurs(a)) Set(Solid(a), leg.GetComponentsInChildren<Collider>(), true);
         }
         // In flight the parts of an aircraft are no longer children of it, so they are asked one by one.
-        static Collider[] Solid(Unit u)
+        internal static Collider[] Solid(Unit u)
         {
             var all = new System.Collections.Generic.HashSet<Collider>(u.GetComponentsInChildren<Collider>());
             foreach (var p in u.partLookup) if (p != null && !p.IsDetached()) all.UnionWith(p.GetComponentsInChildren<Collider>());

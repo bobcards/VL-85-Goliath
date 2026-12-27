@@ -70,8 +70,8 @@ def parts():
     for n,s in(('L',-1),('R',1)):
         P['pod_'+n]=pod(s); P['stub_'+n]=foil((s*2.4,-1.3,2.2),(s*6.7,-1.5,1.7),4.0,2.5,.17)
         P['pylonA_'+n]=pylon(s*4.25,-1.45,2.0,2.7,.62); P['pylonB_'+n]=pylon(s*6.05,-1.5,1.8,2.3,.6)
-        v,t=foil((s*.9,1.55,-10.3),(s*2.46,1.70,-9.95),3.2,2.0,.2); r=v.reshape(-1,32,3)      # ends inside the casing wall, following its curve, never in the duct
-        q=r[7]; R_=3.35-np.interp(q[:,2],[-11.2,-10.8,-10.4,-10,-9.6,-9.2,-8.8],[2.57,2.53,2.495,2.465,2.455,2.47,2.53]); e=3.35-np.sqrt(R_**2-(q[:,1]-1.68)**2)+.02
+        v,t=foil((s*.9,1.55,-10.3),(s*2.46,1.70,-9.95),3.2,1.7,.2); r=v.reshape(-1,32,3)      # ends inside the casing wall, following its curve, never in the duct
+        q=r[7]; K=.53/.62; R_=K*(3.35-np.interp((q[:,2]+10.2)/K-10.2,[-11.2,-10.8,-10.4,-10,-9.6,-9.2,-8.8],[2.57,2.53,2.495,2.465,2.455,2.47,2.53])); e=3.22-np.sqrt(R_**2-(q[:,1]-1.69)**2)+.02
         for k,h in enumerate(np.linspace(0,1,8)): r[k,:,0]=s*(.9+(e-.9)*h)
         r[8]=r[7]; r[9]=r[7].mean(0)+(r[7]-r[7].mean(0))*.02; P['jetmount_'+n]=(r.reshape(-1,3),t)
     return P

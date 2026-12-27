@@ -37,7 +37,7 @@ part={}
 for i,n in enumerate(names): part[n]=I==i
 def box(x0,x1,z0,z1): return poly([(x0,z0),(x1,z0),(x1,z1),(x0,z1)])
 for s,g in(('L',-1),('R',1)):
-    part['jet_'+s]=poly([(g*(3.35+a),z) for a,z in((-.7,-8.1),(-.95,-8.9),(-.95,-11.2),(-.5,-12.6),(.5,-12.6),(.95,-11.2),(.95,-8.9),(.7,-8.1))])
+    part['jet_'+s]=poly([(g*(3.22+a*.855),-10.2+(z+10.2)*.855) for a,z in((-.7,-8.1),(-.95,-8.9),(-.95,-11.2),(-.5,-12.6),(.5,-12.6),(.95,-11.2),(.95,-8.9),(.7,-8.1))])
     part['engine_F'+s]=box(*sorted((g*.15,g*1.05)),8.3,10.9); part['engine_R'+s]=box(*sorted((g*.15,g*1.15)),-13.0,-10.2)
     # lower and side panels are hidden from above, so they show as strips along the edge
     part['sponson_'+s]=box(*sorted((g*2.45,g*3.8)),-9.9,-0.1); part['cheek_'+s]=box(*sorted((g*2.45,g*3.8)),4.4,11)

@@ -23,7 +23,7 @@ def on_skin(im,z,y,h,mask,col,fr=None,k=.86):
 def arrow(h=200):
     m=Image.new('L',(int(h*1.6),h),0); d=ImageDraw.Draw(m); d.rectangle([0,h*.32,h*.95,h*.68],fill=255); d.polygon([(h*.85,0),(h*1.6,h/2),(h*.85,h)],fill=255); return m
 SPOTS={}      # where each stencil ended up after looking for clean skin
-WORDS={'GOLIATH':('GOLIATH',-9.6,.02,.40),'85-0417':('85-0417',6.45,-.52,.36),'MAX LOAD':('MAX LOAD 45,000 KG',-.55,-.50,.19)}
+WORDS={'GOLIATH':('GOLIATH',-9.6,.02,.40),'85-0417':('85-0417',6.45,-.52,.36),'MAX LOAD':('MAX LOAD 40,000 KG',-.55,-.50,.19)}
 def skin(im):
     s=stencil
     for k,(z,y,h) in SPOTS.items(): on_skin(im,z,y,h,s(WORDS[k][0]),BLACK)
@@ -46,7 +46,7 @@ CARDS={
  'rescueL':(.66,.42,YELLOW,['RESCUE','DOOR'],'arrowL'),
  'danger':(.95,.42,RED,['DANGER','ROTORS'],'tri'),
  'xmsn':(.66,.42,WHITE,['GEARBOX','OIL 38 L'],'drop'),
- 'ramp':(.86,.46,YELLOW,['RAMP','MAX 45 T'],'tri'),
+ 'ramp':(.86,.46,YELLOW,['RAMP','MAX 40 T'],'tri'),
  'fire':(.46,.40,RED,['FIRE','ACCESS'],None),
 }
 PPM=330; UVS={}

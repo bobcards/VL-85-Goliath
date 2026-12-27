@@ -133,7 +133,7 @@ namespace HeavyLift
             }
             Fail("FRONT LEFT ENGINE FAIL", "FL ENG FAIL", -0.45f, 8.9f, 0.9f, 2.4f, -68, 62); Fail("FRONT RIGHT ENGINE FAIL", "FR ENG FAIL", 0.45f, 8.9f, 0.9f, 2.4f, 68, 62);
             Fail("REAR LEFT ENGINE FAIL", "RL ENG FAIL", -0.5f, -12.0f, 0.9f, 2.4f, -68, -82); Fail("REAR RIGHT ENGINE FAIL", "RR ENG FAIL", 0.5f, -12.0f, 0.9f, 2.4f, 68, -82);
-            Fail("LEFT JET FAIL", "L JET FAIL", -3.35f, -10.3f, 1.6f, 4f, -68, -58); Fail("RIGHT JET FAIL", "R JET FAIL", 3.35f, -10.3f, 1.6f, 4f, 68, -58);
+            Fail("LEFT JET FAIL", "L JET FAIL", -3.22f, -10.3f, 1.4f, 3.4f, -68, -58); Fail("RIGHT JET FAIL", "R JET FAIL", 3.22f, -10.3f, 1.4f, 3.4f, 68, -58);
             Fail("NOSE LEFT GEAR LOST", "NL GEAR", -2.0f, 7.0f, 1.0f, 1.8f, -68, 40); Fail("NOSE RIGHT GEAR LOST", "NR GEAR", 2.0f, 7.0f, 1.0f, 1.8f, 68, 40);
             Fail("MAIN LEFT GEAR LOST", "ML GEAR", -3.0f, -7.2f, 1.2f, 2.6f, -68, -34); Fail("MAIN RIGHT GEAR LOST", "MR GEAR", 3.0f, -7.2f, 1.2f, 2.6f, 68, -34);
             Fail("FRONT ROTOR DAMAGE", "F ROTOR DMG", 0, 10.3f, 1.2f, 1.2f, 0, 106); Fail("REAR ROTOR DAMAGE", "R ROTOR DMG", 0, -10.7f, 1.2f, 1.2f, 0, -106);

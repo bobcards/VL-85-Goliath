@@ -183,8 +183,8 @@ namespace HeavyLift
                     foreach (var c in en.GetComponentsInChildren<Transform>(true))
                         if (c.name.EndsWith("_IRSource")) c.position = root.TransformPoint(new Vector3(g * 0.9f, 1.6f, e == "F" ? 8.6f : -13.5f));
                         else if (c.name.StartsWith("flareEjector")) c.position = root.TransformPoint(new Vector3(g * 2.7f, 0f, -9f));
-                        else if (c.name.StartsWith("navlight_effects")) c.position = root.TransformPoint(e == "F" ? new Vector3(g * 6.8f, -1.5f, 1.9f) : new Vector3(g * 4.35f, 1.75f, -10.2f));
-                        else if (c.name.EndsWith("_light") && c.name.StartsWith("navlight")) c.position = root.TransformPoint(e == "F" ? new Vector3(g * 7.1f, -1.5f, 1.9f) : new Vector3(g * 4.7f, 1.75f, -10.2f));
+                        else if (c.name.StartsWith("navlight_effects")) c.position = root.TransformPoint(e == "F" ? new Vector3(g * 6.8f, -1.5f, 1.9f) : new Vector3(g * 4.07f, 1.75f, -10.2f));
+                        else if (c.name.EndsWith("_light") && c.name.StartsWith("navlight")) c.position = root.TransformPoint(e == "F" ? new Vector3(g * 7.1f, -1.5f, 1.9f) : new Vector3(g * 4.42f, 1.75f, -10.2f));
                 }
                 // fins and rudders work from inside the rear tower
                 var fin = A("vstab_" + s); NoHits(fin.transform); Move(fin.transform, top.transform, new Vector3(g * 0.2f, 2.4f, -12.6f)); fin.Joints = new[] { J(top, 1500000f) };

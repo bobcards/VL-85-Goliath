@@ -57,6 +57,8 @@ namespace HeavyLift
         {
             if (gear == null || !gear.enabled || part == null || part.rb == null) return;
             now = (float)Comp.GetValue(gear); peak = Mathf.Max(peak, now);
+            // Coming down faster than 12 m/s is more than the legs are built for: they fold, and the belly takes what is left. The game's own limit does the breaking.
+            if (now > 0f && !broken && -part.rb.linearVelocity.y > 12f) { R.Set(gear, "maxCompression", 0f); return; }
             // Cushion: the last 45% of the stroke before the belly touches gets stiffer and stiffer instead of hitting a hard end.
             float into = now - 0.55f * room, speed = (now - last) / Time.fixedDeltaTime; last = now; force = 0;
             if (into <= 0) return;

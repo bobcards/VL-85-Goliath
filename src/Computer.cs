@@ -122,7 +122,7 @@ namespace HeavyLift
             for (int i = 0; i < 2; i++)
             {
                 bool lost = Gone(i == 0 ? frontPart : rearPart); var s = i == 0 ? tc.front : tc.rear; float rpm = lost ? 0 : s.GetRPMRatio(), lift = i == 0 ? lf : lr; bool low = !lost && !ground && agl > 3 && rpm < 0.92f;
-                rotorText[i].text = lost ? "LOST" : $"{rpm * 100:0}%  {lift / 9810f:0.0} t"; rotorText[i].color = lost ? bad : low ? warn : on; rotorBar[i].Set(lift / (most * 9.81f * 0.6f), low ? warn : on);
+                rotorText[i].text = lost ? "LOST" : $"{rpm * tc.Turning * 100:0}%  {lift / 9810f:0.0} t"; rotorText[i].color = lost ? bad : low ? warn : on; rotorBar[i].Set(lift / (most * 9.81f * 0.6f), low ? warn : on);
                 if (lost) alarms.Insert(0, ((i == 0 ? "FRONT" : "REAR") + " ROTOR LOST", bad)); else if (low) alarms.Add(((i == 0 ? "FRONT" : "REAR") + " ROTOR RPM LOW", rpm < 0.8f ? bad : warn));
                 if (!lost && gearboxes != null && gearboxes.Leaking(i)) alarms.Add(((i == 0 ? "FRONT" : "REAR") + " GEARBOX OIL LOW", bad));
                 if (!lost && !ground && s.GetVRSFactor() > 0.15f && !alarms.Any(q => q.Item1.StartsWith("SETTLING"))) alarms.Add(("SETTLING - FLY FORWARD", bad));
@@ -180,7 +180,7 @@ namespace HeavyLift
         void Bay(GameObject fitted)
         {
             string key = "none", line = "BAY EMPTY"; IReadOnlyList<UnitDefinition> list = null; IReadOnlyList<Rect> at = null; int left = 0;
-            if (cargo != null) { left = cargo.GetAmmoLoaded(); if (cargo.TryGetCargoRects(out list, out at) && left > 0) { key = "c" + left + list.Count; line = $"{left} ABOARD  {T(cargo.currentMass)} / {cargo.CargoLimits.massLimit / 1000:0} t"; } }
+            if (cargo != null) { left = cargo.GetAmmoLoaded(); list = R.Get<List<UnitDefinition>>(cargo, "cargoUnits"); at = R.Get<List<Rect>>(cargo, "placedCargo"); if (list != null && at != null && list.Count > 0 && left > 0) { key = "c" + left + list.Count; line = $"{left} ABOARD  {T(cargo.currentMass)} / {cargo.CargoLimits.massLimit / 1000:0} t"; } }
             var squads = fitted != null ? fitted.GetComponentsInChildren<MountedTroops>() : new MountedTroops[0]; if (squads.Length > 0) { int n = squads.Sum(q => q.GetAmmoTotal()); key = "t" + n; line = n > 0 ? $"TROOPS ABOARD: {n}" : "TROOPS OUT"; }
             load2.text = line; load2.color = key == "none" ? dim : on; if (key == cells) return; cells = key; foreach (var b in boxes) if (b != null) Destroy(b.gameObject); boxes.Clear();
             if (key[0] == 'c')
