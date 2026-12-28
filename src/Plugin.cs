@@ -13,7 +13,7 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.8.2")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.8.3")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -263,7 +263,7 @@ namespace HeavyLift
             var d = UnityEngine.Object.Instantiate(HullDef); d.name = "HeavyLiftTandem1";
             d.jsonKey = "HeavyLiftTandem1"; d.WorkshopTag = ""; d.RichPresenceOverride = "VL-85 Goliath";
             d.unitName = "VL-85 Goliath"; d.code = "VL-85";  d.value = 200f; d.radarSize = 8f; d.visibleRange = 6500f; d.width = 30f; d.length = 52f; d.height = 9.5f; d.unitPrefab = go;
-            d.description = "Tandem-rotor heavy lifter with two turbofans for cruise. Carries vehicles in the bay or heavy loads on the hook. Fast for its size, but large and easy to see, so keep it behind the front line.";
+            d.description = "A heavy tandem-rotor transport helicopter with two turbofans, a wide ramp, heavy sling hook and custom flight computer.\n\nThis is a test variant.";
             d.aircraftParameters = UnityEngine.Object.Instantiate(HullDef.aircraftParameters); d.aircraftParameters.aircraftName = d.unitName; d.aircraftParameters.rankRequired = 3;   // the Tarantula is 2, the Mercator 4
             Systems.Instruments(d.aircraftParameters, D("UtilityHelo1").aircraftParameters, root, holder.transform);
             d.aircraftInfo = new AircraftInfo { emptyWeight = 0, maxSpeed = 480, stallSpeed = 0, maneuverability = 2, maxWeight = 80000 };
