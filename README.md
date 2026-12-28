@@ -1,6 +1,8 @@
 # VL-85 Goliath
 
-A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans for cruise.
+A heavy tandem-rotor transport helicopter with two turbofans, a wide ramp, heavy sling hook and custom flight computer.
+
+This is a test variant.
 
 ![The Goliath in flight](pictures/goliath.jpg)
 
@@ -17,7 +19,7 @@ A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans
 
 ![Battle damage](pictures/battle_damage.jpg)
 
-**This is a test version.** Multiplayer has been tested with two copies of the game on one PC, but not yet over the internet.
+Multiplayer has been tested with two copies of the game on one PC, but not yet over the internet.
 
 ## Install
 
