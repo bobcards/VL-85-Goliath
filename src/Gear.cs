@@ -65,9 +65,23 @@ namespace HeavyLift
             force = Mathf.Max(0f, stop * into * into / (0.45f * room) + (speed > 0 ? 0.5f * damp * speed * into / (0.45f * room) : 0f));
             part.rb.AddForceAtPosition(bump.up * force, cast.position);
         }
+        // The front legs fold up beside the cargo bay, where the crew could see a wheel through the lining. Once folded, with the doors shut, they are not drawn.
+        List<Renderer> leg; bool stowed;
+        void Stow(bool on)
+        {
+            if (on == stowed) return; stowed = on;
+            if (leg == null)
+            {
+                leg = new List<Renderer>(); var a = part != null ? part.parentUnit as Aircraft : null; if (a == null || a.transform.InverseTransformPoint(bump.position).z < 0) return;
+                var doors = new List<Transform>(); foreach (var d in R.Get<System.Collections.IList>(gear, "gearDoors")) { var t = R.Get<Transform>(d, "transform"); if (t != null) doors.Add(t); }
+                foreach (var r in gear.GetComponentsInChildren<MeshRenderer>(true)) if (!doors.Any(d => r.transform.IsChildOf(d))) leg.Add(r);
+                Plugin.Log.LogInfo($"Front leg {part.name}: {leg.Count} pieces hidden while folded, {doors.Count} doors kept");
+            }
+            foreach (var r in leg) if (r != null) r.forceRenderingOff = on;
+        }
         void LateUpdate()
         {
-            if (gear == null || axle == null) return; float f = (float)Fold.GetValue(gear); if (f <= 0f) return;
+            if (gear == null || axle == null) return; float f = (float)Fold.GetValue(gear); Stow(f >= 1f && !gear.enabled && !broken); if (f <= 0f) return;
             axle.position = bump.position - bump.up * (travel - radius - longer * Mathf.Clamp01(f * 2f));
         }
     }

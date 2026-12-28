@@ -12,7 +12,10 @@ namespace HeavyLift
     public class Computer : HUDApp
     {
         // Where each screen's glass sits in the 1024 x 512 picture, from the top left.
-        static readonly Rect Main = new Rect(513, 2, 387, 281), S1 = new Rect(5, 377, 250, 126), S2 = new Rect(260, 377, 250, 126), S3 = new Rect(515, 377, 250, 126), S4 = new Rect(771, 377, 249, 126), Low = new Rect(904, 219, 113, 153);
+        // Two wide screens, each split in half, and a strip of lamps on the console.
+        static readonly Rect PA = new Rect(4, 4, 250, 236), PB = new Rect(258, 4, 250, 236), PC = new Rect(516, 4, 250, 236), PD = new Rect(770, 4, 250, 236), Strip = new Rect(4, 250, 400, 60);
+        const float FastAt = 43f, SlowAt = 38f;      // m/s: about 155 and 137 km/h, apart so the screens do not flicker between the two
+        bool fast; int held; GameObject[] slowSet, fastSet; GameObject mapPane, hookPane, targetPicture; RawImage hookView, landView; Eye hookEye, landEye; TextMeshProUGUI clock, hookLine, setText, threat1, threat2, threat3;
         Aircraft ac; TandemController tc; Canvas canvas; TextMeshProUGUI font; float next, slow, burn, lastFuel, lastFuelAt; bool ready;
         Color on, warn, bad, dim, faint;
         UnitCargo cargo; SlingloadHook hook; LandingGear[] gear; TurbineEngine[] engines; UnitPart frontPart, rearPart; UnitPart[] jetPart; bool[] gearGone; BayDoor ramp; int fits;
@@ -28,10 +31,10 @@ namespace HeavyLift
             var t = new GameObject("t", typeof(RectTransform)).AddComponent<TextMeshProUGUI>(); t.gameObject.layer = canvas.gameObject.layer; t.font = font.font; t.fontSharedMaterial = font.fontSharedMaterial; t.fontSize = size; t.alignment = a; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow; t.raycastTarget = false; t.color = on; t.text = s; Put(t.rectTransform, p, x, y, w, h); return t;
         }
         void Frame(Transform p, float x, float y, float w, float h, Color c, float k = 1.5f) { Box(p, x, y, w, k, c); Box(p, x, y + h - k, w, k, c); Box(p, x, y, k, h, c); Box(p, x + w - k, y, k, h, c); }
-        RectTransform Page(string name, Rect at, Transform owner, string title)
+        RectTransform Page(string name, Rect at, Transform owner, string title, float size = 1f)
         {
             var c = (RectTransform)canvas.transform; var r = new GameObject("goliath_" + name, typeof(RectTransform)).GetComponent<RectTransform>(); r.gameObject.layer = canvas.gameObject.layer; Put(r, owner, 0, 0, at.width, at.height);
-            r.rotation = c.rotation; var q = c.rect; r.position = c.TransformPoint(new Vector3(q.xMin + at.x * q.width / 1024f, q.yMax - at.y * q.height / 512f, 0)); r.localScale = Vector3.one * (q.width / 1024f);
+            r.rotation = c.rotation; var q = c.rect; r.position = c.TransformPoint(new Vector3(q.xMin + at.x * q.width / 1024f, q.yMax - at.y * q.height / 512f, 0)); r.localScale = Vector3.one * (q.width / 1024f * size * c.lossyScale.x / owner.lossyScale.x);
             Frame(r, 0, 0, at.width, at.height, dim); if (title != null) { Box(r, 0, 0, at.width, 17, faint); Text(r, 6, 0, at.width - 12, 17, 13, title); } return r;
         }
         class Bar { public RectTransform fill; public Image img; public float w; public void Set(float v, Color c) { fill.sizeDelta = new Vector2(w * Mathf.Clamp01(v), fill.sizeDelta.y); img.color = c; } }
@@ -59,19 +62,36 @@ namespace HeavyLift
             var sets = a.weaponManager.hardpointSets; var bayset = sets.First(h => h.name == "Cargo Bay"); ramp = bayset.hardpoints[0].GetCargoDoor();
             lastFuel = a.GetFuelQuantity(); lastFuelAt = Time.time;
 
-            // Main screen
-            var right = F("MainRight"); var m = Page("main", Main, right, null); Box(m, 0, 0, Main.width, 21, faint); Text(m, 6, 0, 200, 21, 16, "VL-85 GOLIATH"); mode = Text(m, 190, 0, 191, 21, 16, "", TextAlignmentOptions.MidlineRight);
-            void Stock(string n, float x, float y, float s) { var r = (RectTransform)F(n); var size = r.rect.size; Put(r, m, x, y, size.x, size.y); r.localScale = Vector3.one * s; }
-            Stock("StatusPanel", 2, 24, 0.81f); Stock("BasicFlightInstrument", 132, 25, 0.80f);
-            for (int i = 0; i < 4; i++) { float y = 27 + 40 * i; Text(m, 268, y, 60, 14, 11.5f, new[] { "WEIGHT", "LIFT USED", "FUEL", "THROTTLE" }[i]).color = dim; rowText[i] = Text(m, 268, y + 13, 114, 15, 13.5f, "", TextAlignmentOptions.MidlineRight); rowBar[i] = HBar(m, 268, y + 29, 114, 5); }
-            for (int i = 0; i < 6; i++) { float x = 4 + 63.5f * i; cellBox[i] = Box(m, x, 190, 61, 38, faint); cellName[i] = Text(m, x, 191, 61, 15, 11, "", TextAlignmentOptions.Center); cell[i] = Text(m, x, 206, 61, 20, 12, "", TextAlignmentOptions.Center); }
-            warnBox = Box(m, 4, 232, 379, 45, faint); warn1 = Text(m, 4, 233, 379, 22, 17, "", TextAlignmentOptions.Center); warn2 = Text(m, 4, 254, 379, 20, 14, "", TextAlignmentOptions.Center);
-            void Slot(int i, string set, string label) { station[i] = Array.FindIndex(sets, h => h.name == set); cellName[i].text = label; cellName[i].color = dim; }
-            Slot(0, "Left Outer Pylon", "L OUTER"); Slot(1, "Left Inner Pylon", "L INNER"); Slot(2, "Floor Turret Mount", "GUN"); Slot(3, "Slingload Hook", "HOOK"); Slot(4, "Right Inner Pylon", "R INNER"); Slot(5, "Right Outer Pylon", "R OUTER");
+            // Flight: always there
+            var right = F("MainRight"); var m = Page("main", PA, right, null); Box(m, 0, 0, 250, 21, faint); Text(m, 6, 0, 130, 21, 14, "VL-85 GOLIATH"); mode = Text(m, 120, 0, 125, 21, 14, "", TextAlignmentOptions.MidlineRight);
+            void Stock(string n, Transform on, float x, float y, float k) { var r = (RectTransform)F(n); var size = r.rect.size; Put(r, on, x, y, size.x, size.y); r.localScale = Vector3.one * k; }
+            Stock("BasicFlightInstrument", m, 2, 23, 0.80f);
+            for (int i = 0; i < 4; i++) { float y = 24 + 39 * i; Text(m, 138, y, 60, 14, 11.5f, new[] { "WEIGHT", "LIFT USED", "FUEL", "THROTTLE" }[i]).color = dim; rowText[i] = Text(m, 138, y + 13, 108, 15, 13.5f, "", TextAlignmentOptions.MidlineRight); rowBar[i] = HBar(m, 138, y + 29, 108, 5); }
+            warnBox = Box(m, 3, 186, 244, 46, faint); warn1 = Text(m, 3, 187, 244, 23, 15, "", TextAlignmentOptions.Center); warn2 = Text(m, 3, 209, 244, 20, 12, "", TextAlignmentOptions.Center);
 
-            var strip = F("TelemetryPanel");
+            // Map and target picture, fast
+            var map = Page("map", PB, right, null); map.gameObject.AddComponent<RectMask2D>(); mapPane = map.gameObject; var left = (RectTransform)F("MainLeft"); var was = left.rect.size; Put(left, map, -10, -40, was.x, was.y); left.localScale = Vector3.one * (236f / was.y);
+            var bt = left.Find("Buttons"); if (bt != null) bt.gameObject.SetActive(false); var tac = GetComponent<TacScreen>(); targetPicture = R.Get<GameObject>(tac, "targetCamDisplay");
+            foreach (var n in new[] { "targetCamDisplay", "landingCamDisplay" }) { var d = (RectTransform)R.Get<GameObject>(tac, n).transform; Put(d, map, 1, 1, 248, 234); }
+            clock = R.Get<TextMeshProUGUI>(tac, "timeDisplay"); if (clock != null) { Put(clock.rectTransform, map, 6, 216, 90, 14); clock.enableAutoSizing = false; clock.fontSize = 11.5f; clock.alignment = TextAlignmentOptions.MidlineLeft; }
+            // Start-up: the checks scroll in the left half of the pilot's screen, the drawing turns in the right half
+            var bh = GetComponentInChildren<BootHandler>(true);
+            if (bh != null)
+            {
+                var bt1 = R.Get<TextMeshProUGUI>(bh, "bootText"); var home = bt1.transform.parent; var cr = (RectTransform)canvas.transform; float u = cr.rect.width / 1024f;
+                void At(RectTransform r, Transform on, float x, float y, float w, float h, float k) { Put(r, on, 0, 0, w / k, h / k); r.rotation = cr.rotation; r.position = cr.TransformPoint(new Vector3(cr.rect.xMin + x * u, cr.rect.yMax - y * u, 0)); r.localScale = Vector3.one * (u * k * cr.lossyScale.x / on.lossyScale.x); }
+                var hold = new GameObject("goliath_boot", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>(); hold.gameObject.layer = canvas.gameObject.layer; At(hold, home, 8, 36, 262, 200, 1f);
+                At(bt1.rectTransform, hold, 8, 36, 262, 200, 0.8f); bt1.enableAutoSizing = false; bt1.enableWordWrapping = false; bt1.overflowMode = TextOverflowModes.Overflow; bt1.alignment = TextAlignmentOptions.BottomLeft;
+                var pr = R.Get<RawImage>(bh, "bootVideoImage").rectTransform; foreach (var f in pr.GetComponents<AspectRatioFitter>()) DestroyImmediate(f); foreach (var f in pr.GetComponents<ContentSizeFitter>()) DestroyImmediate(f);
+                var show = new GameObject("goliath_boot_picture", typeof(RectTransform)).GetComponent<RectTransform>(); show.gameObject.layer = canvas.gameObject.layer; At(show, home.parent, 276, 40, 228, 192, 1f); show.SetSiblingIndex(home.GetSiblingIndex() + 1); var sheet = pr.GetComponent<BootPicture>()?.sheet; float shape = sheet != null ? (sheet.height / 6f) / (sheet.width / 10f) : 0.6f, ph = Mathf.Min(192, 228 * shape), pw = ph / shape;
+                At(pr, show, 276 + (228 - pw) / 2, 40 + (192 - ph) / 2, pw, ph, 1f); Plugin.Log.LogInfo($"Start-up drawing {pw:0}x{ph:0}, parts {string.Join(",", pr.GetComponents<Component>().Select(c => c.GetType().Name))}");
+            }
+            // Hook camera, slow
+            var hp0 = Page("hook", PB, right, null); hookPane = hp0.gameObject; hookView = View(hp0); Frame(hp0, 105, 98, 40, 40, on * 0.8f, 1f); Box(hp0, 124.5f, 88, 1, 60, on * 0.8f); Box(hp0, 95, 117.5f, 60, 1, on * 0.8f); Bar2(hp0, 0, 17); Text(hp0, 6, 0, 120, 17, 13, "HOOK CAMERA"); Bar2(hp0, 214, 22); hookLine = Text(hp0, 4, 214, 242, 22, 13.5f, "", TextAlignmentOptions.Center);
+
+            var strip = F("TelemetryPanel"); var half = new Rect(PC.x + 7, PC.y, 250, 126); var half2 = new Rect(PC.x + 7, PC.y + 118, 250, 126);
             // Rotors
-            var r1 = Page("rotors", S1, strip, "ROTORS");
+            var r1 = Page("rotors", half, strip, "ROTORS", 0.93f);
             for (int i = 0; i < 2; i++)
             {
                 float x = 6 + 122 * i; Text(r1, x, 19, 116, 14, 12, i == 0 ? "FRONT" : "REAR").color = dim; rotorText[i] = Text(r1, x, 33, 116, 17, 15, ""); rotorBar[i] = HBar(r1, x, 52, 114, 7);
@@ -79,19 +99,44 @@ namespace HeavyLift
             }
             Text(r1, 6, 82, 100, 13, 11, "LIFT SHARE").color = dim; balance = Text(r1, 128, 82, 116, 13, 11, "", TextAlignmentOptions.MidlineRight); Box(r1, 8, 106, 234, 3, dim); Box(r1, 124, 100, 2, 15, dim); balanceMark = Box(r1, 124, 99, 6, 17, on).rectTransform;
             // Jets
-            var r2 = Page("jets", S2, strip, "CRUISE JETS"); jetMode = Text(r2, 120, 0, 124, 17, 13, "", TextAlignmentOptions.MidlineRight);
+            var r2 = Page("jets", half2, strip, "CRUISE JETS", 0.93f); jetMode = Text(r2, 120, 0, 124, 17, 13, "", TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < 2; i++) { float x = i == 0 ? 10 : 196; Text(r2, x - 4, 19, 54, 13, 11.5f, i == 0 ? "LEFT" : "RIGHT", TextAlignmentOptions.Center).color = dim; Box(r2, x + 12, 34, 22, 66, faint); jetImg[i] = Box(r2, x + 12, 34, 22, 66, on); jetBar[i] = jetImg[i].rectTransform; jetText[i] = Text(r2, x - 8, 103, 62, 17, 13, "", TextAlignmentOptions.Center); }
             Text(r2, 70, 24, 110, 13, 11.5f, "LEVER", TextAlignmentOptions.Center).color = dim; jetLever = Text(r2, 70, 40, 110, 22, 18, "", TextAlignmentOptions.Center); Box(r2, 70, 78, 110, 3, dim); Box(r2, 124, 72, 2, 15, dim); leverMark = Box(r2, 122, 71, 6, 17, on).rectTransform; Text(r2, 66, 92, 50, 13, 11, "REV").color = dim; Text(r2, 134, 92, 50, 13, 11, "FWD", TextAlignmentOptions.MidlineRight).color = dim;
             // Load
-            var r3 = Page("load", S3, strip, "LOAD"); load1 = Text(r3, 90, 0, 154, 17, 13, "", TextAlignmentOptions.MidlineRight); Frame(r3, 8, 24, 234, 52, dim); bay = new GameObject("bay", typeof(RectTransform)).GetComponent<RectTransform>(); Put(bay, r3, 10, 26, 230, 48); load2 = Text(r3, 6, 80, 238, 17, 13, ""); load3 = Text(r3, 6, 101, 238, 18, 14, "");
-            // Landing
-            var r4 = Page("landing", S4, strip, "LANDING"); gearText = Text(r4, 100, 0, 143, 17, 13, "", TextAlignmentOptions.MidlineRight);
-            for (int i = 0; i < 4; i++) { float x = 8 + 58 * (i % 2), y = 24 + 34 * (i / 2); gearBox[i] = Box(r4, x, y, 54, 30, faint); gearCell[i] = Text(r4, x, y, 54, 30, 11.5f, "", TextAlignmentOptions.Center); }
-            Text(r4, 8, 94, 112, 26, 11, "NOSE\nMAIN", TextAlignmentOptions.TopLeft).gameObject.SetActive(false);
-            Text(r4, 134, 21, 108, 13, 11.5f, "SINK RATE").color = dim; sink = Text(r4, 134, 34, 108, 20, 17, ""); Box(r4, 134, 58, 108, 5, faint); Box(r4, 134 + 54, 55, 2, 11, warn); Box(r4, 134 + 90, 55, 2, 11, bad); sinkImg = Box(r4, 134, 58, 0, 5, on); sinkMark = sinkImg.rectTransform; Text(r4, 134, 70, 108, 13, 11.5f, "HEIGHT").color = dim; height = Text(r4, 134, 83, 108, 20, 17, "");
-            // Lamps on the centre pedestal
-            var r5 = Page("lamps", Low, F("wingAngleGauge"), null); for (int i = 0; i < 5; i++) { lampBox[i] = Box(r5, 5, 5 + 29 * i, Low.width - 10, 26, faint); lamp[i] = Text(r5, 5, 5 + 29 * i, Low.width - 10, 26, 13, "", TextAlignmentOptions.Center); }
+            var r3 = Page("load", half2, strip, "LOAD", 0.93f); load1 = Text(r3, 90, 0, 154, 17, 13, "", TextAlignmentOptions.MidlineRight); Frame(r3, 8, 24, 234, 52, dim); bay = new GameObject("bay", typeof(RectTransform)).GetComponent<RectTransform>(); Put(bay, r3, 10, 26, 230, 48); load2 = Text(r3, 6, 80, 238, 17, 13, ""); load3 = Text(r3, 6, 101, 238, 18, 14, "");
+            // Landing camera, slow, with the wheels and height written over it
+            var r4 = Page("landing", PD, strip, null); landView = View(r4); Bar2(r4, 0, 17); Text(r4, 6, 0, 120, 17, 13, "LANDING"); gearText = Text(r4, 100, 0, 143, 17, 13, "", TextAlignmentOptions.MidlineRight);
+            Frame(r4, 95, 82, 60, 60, on * 0.7f, 1f); Box(r4, 124.5f, 82, 1, 60, on * 0.7f); Bar2(r4, 160, 76);
+            Text(r4, 6, 162, 60, 13, 11.5f, "SINK RATE").color = dim; sink = Text(r4, 6, 175, 110, 20, 16, ""); Box(r4, 6, 197, 108, 4, faint); Box(r4, 60, 194, 2, 9, warn); Box(r4, 96, 194, 2, 9, bad); sinkImg = Box(r4, 6, 197, 0, 4, on); sinkMark = sinkImg.rectTransform;
+            Text(r4, 134, 162, 60, 13, 11.5f, "HEIGHT").color = dim; height = Text(r4, 134, 175, 112, 20, 16, "");
+            for (int i = 0; i < 4; i++) { float x = 4 + 61 * i; gearBox[i] = Box(r4, x, 206, 59, 27, faint); gearCell[i] = Text(r4, x, 206, 59, 27, 10f, "", TextAlignmentOptions.Center); }
+            // Threats and stores, fast
+            var r6 = Page("stores", PD, right, "THREATS + STORES"); Stock("StatusPanel", r6, 14, 20, 0.62f);
+            Text(r6, 140, 24, 100, 13, 11.5f, "INCOMING").color = dim; threat1 = Text(r6, 140, 37, 106, 20, 16, ""); Text(r6, 140, 62, 100, 13, 11.5f, "NEAREST").color = dim; threat2 = Text(r6, 140, 75, 106, 18, 14, ""); Text(r6, 140, 98, 100, 13, 11.5f, "FROM").color = dim; threat3 = Text(r6, 140, 111, 106, 18, 14, "");
+            for (int i = 0; i < 6; i++) { float x = 4 + 81.5f * (i % 3), y = 160 + 37 * (i / 3); cellBox[i] = Box(r6, x, y, 79, 35, faint); cellName[i] = Text(r6, x, y + 1, 79, 14, 11, "", TextAlignmentOptions.Center); cell[i] = Text(r6, x, y + 15, 79, 18, 12, "", TextAlignmentOptions.Center); }
+            void Slot(int i, string set, string label) { station[i] = Array.FindIndex(sets, h => h.name == set); cellName[i].text = label; cellName[i].color = dim; }
+            Slot(0, "Left Outer Pylon", "L OUTER"); Slot(1, "Floor Turret Mount", "GUN"); Slot(2, "Right Outer Pylon", "R OUTER"); Slot(3, "Slingload Hook", "HOOK"); Slot(4, "Left Inner Pylon", "L INNER"); Slot(5, "Right Inner Pylon", "R INNER");
+            slowSet = new[] { hookPane, r3.gameObject, r4.gameObject }; fastSet = new[] { mapPane, r2.gameObject, r6.gameObject };
+            // Lamps on the console
+            var r5 = Page("lamps", Strip, F("wingAngleGauge"), null); for (int i = 0; i < 5; i++) { lampBox[i] = Box(r5, 4 + 79 * i, 4, 76, 26, faint); lamp[i] = Text(r5, 4 + 79 * i, 4, 76, 26, 11.5f, "", TextAlignmentOptions.Center); } setText = Text(r5, 4, 33, 392, 22, 14, "", TextAlignmentOptions.Center);
+            foreach (var e in a.partLookup.Where(p => p != null).SelectMany(p => p.GetComponentsInChildren<Eye>(true)).Distinct()) if (e.which == "hook") hookEye = e; else landEye = e;
+            Plugin.Log.LogInfo($"Cockpit pages: canvas {((RectTransform)canvas.transform).rect.size}, left {was}, cameras {hookEye != null}/{landEye != null}"); Pick();
         }
+        RawImage View(RectTransform p) { var i = new GameObject("view", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>(); i.gameObject.layer = canvas.gameObject.layer; i.raycastTarget = false; i.color = Color.black; Put(i.rectTransform, p, 1, 1, 248, 234); return i; }
+        void Bar2(RectTransform p, float y, float h) { var c = faint; c.a = 1f; Box(p, 1, y, 248, h, c); }
+        // Which half of the pages is up: by speed, unless the pilot has locked one. A chosen target's picture takes the map's place at any speed while the hook is not in use.
+        void Pick()
+        {
+            float v = ac.speed; fast = held == 1 ? false : held == 2 ? true : fast ? v > SlowAt : v > FastAt; bool hooking = hook != null && hook.deployState != SlingloadHook.DeployState.Retracted, target = targetPicture != null && targetPicture.activeSelf && !hooking;
+            foreach (var g in slowSet) Show(g, g == hookPane ? !fast && !target : !fast); foreach (var g in fastSet) Show(g, g == mapPane ? fast || target : fast);
+            if (clock != null) clock.enabled = !target; setText.text = held == 0 ? (fast ? "SCREENS: AUTO - CRUISE" : "SCREENS: AUTO - LOW SPEED") : held == 1 ? "SCREENS: LOCKED LOW SPEED" : "SCREENS: LOCKED CRUISE"; setText.color = held == 0 ? dim : on;
+            bool inside = CameraStateManager.cameraMode == CameraMode.cockpit; Look(hookView, hookEye, inside && hookPane.activeSelf); Look(landView, landEye, inside && !fast);
+        }
+        static void Show(GameObject g, bool on) { if (g.activeSelf != on) g.SetActive(on); }
+        void Look(RawImage i, Eye e, bool on) { if (e == null) { i.texture = null; i.color = Color.black; } else if (on) { i.texture = e.Watch(); i.color = new Color(0.5f, 0.55f, 0.5f); } }
+        // The shortcut's own check refuses the key while any other key is down, and in flight one nearly always is.
+        static bool Pressed() { var k = Plugin.ScreenKey.Value; if (k.MainKey == KeyCode.None || !BepInEx.UnityInput.Current.GetKeyDown(k.MainKey)) return false; foreach (var m in k.Modifiers) if (!BepInEx.UnityInput.Current.GetKey(m)) return false; return true; }
+        void Update() { if (ready && Pressed()) { held = (held + 1) % 3; Pick(); } }
         void Lamp(int i, string s, bool lit, Color c) { lamp[i].text = s; lamp[i].color = lit ? c : dim; var back = c * 0.38f; back.a = 1f; lampBox[i].color = lit ? back : faint; }
         Gearboxes gearboxes;
         static bool Gone(UnitPart p) => p == null || p.IsDetached();
@@ -105,7 +150,7 @@ namespace HeavyLift
         }
         void Draw()
         {
-            if (gearboxes == null) gearboxes = ac.GetComponent<Gearboxes>();
+            if (gearboxes == null) gearboxes = ac.GetComponent<Gearboxes>(); Pick();
             var alarms = new List<(string, Color)>(); var inp = ac.GetInputs(); float agl = ac.radarAlt, v = ac.speed, vy = ac.rb.linearVelocity.y; bool ground = gear.Where((g, i) => !gearGone[i] && g != null).Any(g => g.WeightOnWheel(0.02f)), slowTick = Time.time > slow; if (slowTick) slow = Time.time + 1f;
             var filter = ac.GetControlsFilter(); bool hover = filter != null && filter.IsAutoHoverEnabled();
             mode.text = ground ? "GROUND" : hover ? "AUTO HOVER" : v < 15 ? "HOVER" : v < 45 ? "TRANSITION" : "CRUISE";
@@ -159,6 +204,10 @@ namespace HeavyLift
             }
             else { load3.text = "HOOK STOWED"; load3.color = dim; }
 
+            hookLine.text = load3.text; hookLine.color = load3.color;
+            var inbound = ac.GetMissileWarningSystem().knownMissiles.Where(q => q != null).OrderBy(q => (q.transform.position - ac.transform.position).sqrMagnitude).ToList(); threat1.text = inbound.Count == 0 ? "NONE" : inbound.Count == 1 ? "1 MISSILE" : $"{inbound.Count} MISSILES"; threat1.color = inbound.Count == 0 ? dim : bad;
+            if (inbound.Count == 0) threat2.text = threat3.text = "---"; else { var to = inbound[0].transform.position - ac.transform.position; var lo = ac.transform.InverseTransformDirection(to); threat2.text = UnitConverter.DistanceReading(to.magnitude); threat3.text = $"{(Mathf.RoundToInt(Mathf.Atan2(lo.x, lo.z) * Mathf.Rad2Deg / 30f) + 11) % 12 + 1} O'CLOCK"; alarms.Insert(0, ("MISSILE - " + threat3.text, bad)); } threat2.color = threat3.color = inbound.Count == 0 ? dim : bad;
+
             // landing
             int down1 = 0; string[] nm = { "NOSE L", "NOSE R", "MAIN L", "MAIN R" };
             for (int i = 0; i < gear.Length; i++)
@@ -168,7 +217,7 @@ namespace HeavyLift
                 gearCell[i].text = nm[i] + "\n" + s; gearCell[i].color = c; gearBox[i].color = gearGone[i] ? bad * 0.25f : faint;
             }
             int gone = gearGone.Count(q => q); gearText.text = gone > 0 ? $"{gone} LEG{(gone > 1 ? "S" : "")} LOST" : down1 == 4 ? "GEAR DOWN" : ac.gearState == LandingGear.GearState.LockedRetracted ? "GEAR UP" : "GEAR MOVING"; gearText.color = gone > 0 ? bad : on; if (gone > 0) alarms.Add(($"GEAR LOST: {string.Join(", ", nm.Where((q, i) => i < gearGone.Length && gearGone[i]))}", bad));
-            float fall = Mathf.Max(0, -vy); sink.text = UnitConverter.ClimbRateReading(vy); height.text = UnitConverter.AltitudeReading(Mathf.Max(0, agl)); var sc = agl < 60 && fall > 5 ? bad : agl < 60 && fall > 3 ? warn : on; sink.color = sc; sinkImg.color = sc; sinkMark.sizeDelta = new Vector2(108 * Mathf.Clamp01(fall / 6f), 5);
+            float fall = Mathf.Max(0, -vy); sink.text = UnitConverter.ClimbRateReading(vy); height.text = UnitConverter.AltitudeReading(Mathf.Max(0, agl)); var sc = agl < 60 && fall > 5 ? bad : agl < 60 && fall > 3 ? warn : on; sink.color = sc; sinkImg.color = sc; sinkMark.sizeDelta = new Vector2(108 * Mathf.Clamp01(fall / 6f), 4);
             if (!ground && agl < 60 && fall > 5) alarms.Insert(0, ("SINK RATE", bad)); if (!ground && agl < 25 && v < 25 && vy < -0.3f && down1 + gone < 4) alarms.Insert(0, ("GEAR NOT DOWN", bad));
 
             Lamp(0, "AUTO HOVER", hover, on); Lamp(1, "AUTO JETS", ac.flightAssist, on); Lamp(2, tc.Steadying ? "STEADY" : "BY HAND", tc.Steadying, on); Lamp(3, "RAMP", open, warn); Lamp(4, ac.Ignition ? "ENGINES" : "ENGINES OFF", ac.Ignition, on);

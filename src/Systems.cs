@@ -146,6 +146,7 @@ namespace HeavyLift
             // Off with the Tarantula's pages: four engine boxes, wing dial, load panel and fuel column. Radar, cameras, horizon and weapon status stay.
             foreach (var x in t.GetComponentsInChildren<EngineTelemetry>(true).Select(c => c.gameObject).ToList()) if (x != null) UnityEngine.Object.DestroyImmediate(x);
             foreach (var n in new[] { "WeaponPanel", "StatusGauges", "RightScreenBorder" }) UnityEngine.Object.DestroyImmediate(Find(t, n).gameObject);
+            foreach (var x in t.GetComponentsInChildren<Transform>(true).Where(q => q.name.EndsWith("ScreenBorder")).Select(q => q.gameObject).ToList()) UnityEngine.Object.DestroyImmediate(x);
             var wa = Find(t, "wingAngleGauge"); foreach (var c in wa.GetComponents<HUDApp>()) UnityEngine.Object.DestroyImmediate(c); foreach (var c in wa.Cast<Transform>().ToList()) UnityEngine.Object.DestroyImmediate(c.gameObject); foreach (var c in wa.GetComponents<Graphic>()) c.enabled = false;
             var tp = Find(t, "TelemetryPanel"); foreach (var c in tp.Cast<Transform>().ToList()) UnityEngine.Object.DestroyImmediate(c.gameObject); foreach (var c in tp.GetComponents<LayoutGroup>()) UnityEngine.Object.DestroyImmediate(c); foreach (var c in tp.GetComponents<Graphic>()) c.enabled = false;
             apps.RemoveAll(a => a == null); apps.Add(g.AddComponent<Computer>()); R.Set(mgr, "apps", apps.ToArray());
@@ -155,7 +156,7 @@ namespace HeavyLift
             var seq = UnityEngine.Object.Instantiate(R.Get<BootSequence>(bh, "bootSequence")); seq.name = "Goliath"; seq.bootTitleText = "GOLIATH_OS 2.1 / LOADING <b>{platform_name}</b>.lift"; int added = 0;
             foreach (var e in seq.sequence)
             {
-                var lines = new List<string>(); foreach (var l in e.text.Split('\n')) { int at = l.IndexOf("ENGINE"); if (at < 0 || l.Trim().StartsWith(">")) { lines.Add(l); continue; } foreach (var n in new[] { "ROTORS F/R", "ENGINES 1-4", "CRUISE JETS", "LANDING GEAR", "RAMP + HOOK" }) lines.Add(l.Substring(0, at) + n + l.Substring(at + 6).Remove(0, Mathf.Min(n.Length - 6, l.Substring(at + 6).TakeWhile(c => c == ' ').Count() - 1))); added++; }
+                var lines = new List<string>(); foreach (var l in e.text.Split('\n')) { int at = l.IndexOf("ENGINE"); if (at < 0 || l.Trim().StartsWith(">")) { lines.Add(l); continue; } foreach (var n in new[] { "ROTORS F/R", "ENGINES 1-4", "CRUISE JETS", "LANDING GEAR", "RAMP + WINCH" }) lines.Add(l.Substring(0, at) + n + l.Substring(at + 6).Remove(0, Mathf.Min(n.Length - 6, l.Substring(at + 6).TakeWhile(c => c == ' ').Count() - 1))); added++; }
                 e.text = string.Join("\n", lines);
             }
             R.Set(bh, "bootSequence", seq); if (added == 0) Plugin.Log.LogWarning("Start-up checks list not found, so the standard one is shown.");

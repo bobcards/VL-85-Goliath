@@ -9,8 +9,11 @@ A heavy tandem-rotor transport helicopter for Nuclear Option, with two turbofans
 - Six-blade rotors that slow down at high speed
 - Lifts heavy vehicles on the sling
 - Four pylons and a chin gun
-- Its own cockpit computer, start-up screen and map icon
+- Its own cockpit, with screens in front of each pilot, windows in the floor, and hook and landing cameras
+- The screens change with speed; `]` locks them
 - Battle damage with structure inside: leaking tanks, gearboxes that lose oil
+
+![The cockpit](pictures/cockpit.jpg)
 
 ![Battle damage](pictures/battle_damage.jpg)
 

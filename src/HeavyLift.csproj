@@ -4,7 +4,7 @@
     <AssemblyName>HeavyLift</AssemblyName>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.7.1</Version>
+    <Version>0.8.2</Version>
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
@@ -22,6 +22,6 @@
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll" Private="false" />
     <Reference Include="$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
   </ItemGroup>
-  <ItemGroup><EmbeddedResource Include="Assets\hull.bin" /><EmbeddedResource Include="Assets\rotor_out.pcm" /><EmbeddedResource Include="Assets\rotor_in.pcm" /><EmbeddedResource Include="Assets\paint.jpg" /><EmbeddedResource Include="Assets\paint_hit.jpg" /><EmbeddedResource Include="Assets\status.bin" /><EmbeddedResource Include="Assets\relief.png" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Assets\pit.bin" /><EmbeddedResource Include="Assets\pit.png" /><EmbeddedResource Include="Assets\hull.bin" /><EmbeddedResource Include="Assets\rotor_out.pcm" /><EmbeddedResource Include="Assets\rotor_in.pcm" /><EmbeddedResource Include="Assets\paint.jpg" /><EmbeddedResource Include="Assets\paint_hit.jpg" /><EmbeddedResource Include="Assets\status.bin" /><EmbeddedResource Include="Assets\relief.png" /></ItemGroup>
 
 </Project>

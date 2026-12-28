@@ -96,7 +96,7 @@ namespace HeavyLift
                 foreach (Transform c in t) if (c.name.EndsWith("_LOD1") && c.GetComponent<MeshFilter>() != null) { bool same = Same(c, t); var d = far.TryGetValue(kv.Key, out var o) ? Local(o, root, c) : same ? m : Local(kv.Value, root, c); Put(c, d); if (hurt != null) Tear(c, d, same ? hurt : Local(torn[kv.Key], root, c)); break; }
             }
             foreach (var c in closed) c.at.localRotation = c.was;
-            Cockpit(root);
+            Cockpit(root); Pit.Fit(root, ac);
             // Crew hatches in the old nose section are not part of this body.
             foreach (var n in new[] { "doorMount_FL", "doorMount_FR" }) foreach (var c in Find(root, n).GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
             Trim(root); EjectShapes(root);
