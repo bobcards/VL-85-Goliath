@@ -41,10 +41,17 @@ namespace HeavyLift
 
             // Paint: one sheet for the new pieces, and the donor's walls darkened to match.
             var wall = inside.GetComponent<MeshRenderer>().sharedMaterials.First(m => m != null && m.name.StartsWith("QuadVTOL1_cockpit"));
-            var tex = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = "goliath_pit", anisoLevel = 6 }; tex.LoadImage(Hull.Asset("pit.png"), true);
-            var paint = new Material(wall) { name = "goliath_pit" }; foreach (var n in paint.GetTexturePropertyNames()) paint.SetTexture(n, null); paint.mainTexture = tex; paint.color = Color.white;
-            foreach (var (n, v) in new[] { ("_Metallic", 0.05f), ("_Smoothness", 0.28f), ("_Glossiness", 0.28f) }) if (paint.HasProperty(n)) paint.SetFloat(n, v); foreach (var k in paint.shaderKeywords) if (k.Contains("MAP")) paint.DisableKeyword(k);
-            var dark = new Material(wall) { name = "goliath_walls", color = new Color(0.86f, 0.89f, 0.93f) * wall.color };
+            var tex = new Texture2D(2, 2, TextureFormat.RGB24, true) { name = "goliath_pit", anisoLevel = 6 }; tex.LoadImage(Hull.Asset("pit.png"), false);
+            // The hull's metal recipe with the cockpit's own paint: relief, shine and bare metal come from one picture.
+            var rel = new Texture2D(2, 2, TextureFormat.RGBA32, false, true); if (!rel.LoadImage(Hull.Asset("pit_metal.png"), false)) throw new Exception("cockpit relief did not load");
+            var px = rel.GetPixels32(); var bump = new Color32[px.Length]; var gloss = new Color32[px.Length]; for (int i = 0; i < px.Length; i++) { bump[i] = new Color32(255, px[i].g, 255, px[i].r); gloss[i] = new Color32(px[i].a, px[i].a, px[i].a, px[i].b); }
+            Texture2D Map(Color32[] c, string n) { var t = new Texture2D(rel.width, rel.height, TextureFormat.RGBA32, true, true) { name = n, anisoLevel = 6 }; t.SetPixels32(c); t.Apply(true); t.Compress(true); t.Apply(false, true); return t; }
+            var bumps = Map(bump, "goliath_pit_bumps"); var shine = Map(gloss, "goliath_pit_shine"); UnityEngine.Object.Destroy(rel); tex.Compress(true); tex.Apply(false, true);
+            var paint = new Material(Hull.Skin) { name = "goliath_pit" }; paint.SetTexture("_BaseMap", tex); paint.SetTexture("_MainTex", tex); paint.SetTexture("_BumpMap", bumps); paint.SetTexture("_MetallicGlossMap", shine); paint.SetColor("_BaseColor", Color.white);
+            // The donor's walls lose their plaster-like grain and take a sheen.
+            var dark = new Material(wall) { name = "goliath_walls", color = new Color(0.92f, 0.93f, 0.94f) * wall.color }; if (dark.HasProperty("_BumpScale")) dark.SetFloat("_BumpScale", 0.45f * wall.GetFloat("_BumpScale"));
+            var flat = new Texture2D(4, 4, TextureFormat.RGBA32, true, true) { name = "goliath_wall_shine" }; flat.SetPixels32(Enumerable.Repeat(new Color32(8, 8, 8, 76), 16).ToArray()); flat.Apply(); if (dark.HasProperty("_MetallicGlossMap") && dark.GetTexture("_MetallicGlossMap") != null) dark.SetTexture("_MetallicGlossMap", flat); else { dark.SetFloat("_Metallic", 0.03f); dark.SetFloat("_Smoothness", 0.30f); }
+            Plugin.Log.LogInfo($"Cockpit metal: walls {wall.shader.name} [{string.Join(" ", wall.shaderKeywords)}] bump {wall.GetFloat("_BumpScale"):0.0}, new parts [{string.Join(" ", paint.shaderKeywords)}]");
             foreach (var r in Find(root, "cockpit").GetComponentsInChildren<MeshRenderer>(true)) if (r.sharedMaterials.Contains(wall)) r.sharedMaterials = r.sharedMaterials.Select(m => m == wall ? dark : m).ToArray();
 
             MeshRenderer Add(string n, Transform parent, Mesh m, Material mat, Vector3 at)
@@ -63,7 +70,15 @@ namespace HeavyLift
             }
             if (panes == 0) throw new Exception("no floor windows were cut");
 
-            Add("dash", inside, shapes["dash"].mesh, paint, shapes["dash"].at); Add("arms", inside, shapes["arms"].mesh, paint, shapes["arms"].at); Add("floor", nose, shapes["floor"].mesh, paint, shapes["floor"].at);
+            foreach (var n in new[] { "dash", "arms", "switches", "frames" }) Add(n, inside, shapes[n].mesh, paint, shapes[n].at);
+            var lampFrom = root.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "warningLights").sharedMaterial; var glow = new Material(lampFrom) { name = "goliath_lamps" }; glow.mainTexture = null; glow.color = new Color(1f, 0.42f, 0.06f); if (glow.HasProperty("_EmissionColor")) { glow.EnableKeyword("_EMISSION"); glow.SetColor("_EmissionColor", new Color(1f, 0.36f, 0.04f) * 0.7f); }
+            // Dials and labels are lit softly from behind, by their own picture.
+            var lit = new Material(lampFrom) { name = "goliath_backlit" }; lit.mainTexture = tex; lit.color = Color.white; if (lit.HasProperty("_EmissionColor")) { lit.EnableKeyword("_EMISSION"); lit.SetTexture("_EmissionMap", tex); lit.SetColor("_EmissionColor", Color.white * 0.45f); }
+            Add("backlit", inside, shapes["backlit"].mesh, lit, shapes["backlit"].at);
+            Add("glow", inside, shapes["glow"].mesh, glow, shapes["glow"].at);
+            var live = inside.gameObject.AddComponent<LiveDials>(); live.aircraft = ac; Transform Moving(string n) => Add(n, inside, shapes[n].mesh, n == "ramp" ? paint : lit, shapes[n].at).transform;
+            live.ball = Moving("ball"); live.speed = Moving("needle_spd"); live.rotor = Moving("needle_rpm"); live.ramp = Moving("ramp");
+            Add("floor", nose, shapes["floor"].mesh, paint, shapes["floor"].at);
             Add("hudglass", inside, shapes["hudglass"].mesh, glassFrom.sharedMaterial, shapes["hudglass"].at);
             var lever = Add("levers", inside, shapes["levers"].mesh, paint, shapes["levers"].at).gameObject.AddComponent<JetLevers>(); lever.aircraft = ac;
 
@@ -142,6 +157,24 @@ namespace HeavyLift
     {
         public Aircraft aircraft; ControlInputs input;
         void Update() { if (aircraft == null) return; if (input == null) input = aircraft.GetInputs(); transform.localEulerAngles = new Vector3((input.customAxis1 - 0.5f) * 40f, 0, 0); }
+    }
+
+    // The backup dials and the ramp lever show what the aircraft is really doing.
+    public class LiveDials : MonoBehaviour
+    {
+        public Aircraft aircraft; public Transform ball, speed, rotor, ramp; Quaternion home; bool begun; float lever = -1f; TandemController rotors; BayDoor door;
+        static readonly Quaternion Dash = Quaternion.Euler(-11f, 0, 0), Deck = Quaternion.Euler(90f, 0, 0), Eyes = Quaternion.Euler(17f, 0, 0);      // the ball is set for eyes looking down at it from the seats
+        void Begin() { begun = true; home = ball.localRotation; rotors = aircraft.GetComponentInChildren<TandemController>(true); door = aircraft.weaponManager.hardpointSets.First(h => h.name == "Cargo Bay").hardpoints[0].GetCargoDoor(); }
+        static Quaternion Point(float share) => Quaternion.Euler(0, 0, 130f - 260f * Mathf.Clamp01(share));
+        void LateUpdate()
+        {
+            if (aircraft == null || ball == null) return; if (!begun) Begin(); if (CameraStateManager.cameraMode != CameraMode.cockpit) return;
+            var e = aircraft.transform.eulerAngles; ball.localRotation = home * Eyes * Quaternion.Euler(0, 0, -e.z) * Quaternion.Euler(Mathf.DeltaAngle(0, e.x), 0, 0);
+            speed.localRotation = home * Dash * Point(aircraft.speed * 3.6f / 500f);
+            if (rotors != null) { float f = rotors.front == null ? 0 : rotors.front.GetRPMRatio(), r = rotors.rear == null ? 0 : rotors.rear.GetRPMRatio(); rotor.localRotation = home * Dash * Point(Mathf.Min(f, r) / 1.25f); }      // the slower of the two
+            float want = door != null && door.IsOpen() ? 1f : 0f; lever = lever < 0 ? want : Mathf.MoveTowards(lever, want, Time.deltaTime * 3f);
+            ramp.localRotation = home * Deck * Quaternion.Euler(Mathf.Lerp(24f, -24f, lever), 0, 0);
+        }
     }
 
     // A small camera under the body. It draws only while a screen is showing it, about 30 times a second, and the two take turns.

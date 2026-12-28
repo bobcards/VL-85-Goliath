@@ -13,7 +13,7 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.8.3")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.8.5")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;

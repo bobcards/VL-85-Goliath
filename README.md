@@ -11,7 +11,7 @@ This is a test variant.
 - Six-blade rotors that slow down at high speed
 - Lifts heavy vehicles on the sling
 - Four pylons and a chin gun
-- Its own cockpit, with screens in front of each pilot, windows in the floor, and hook and landing cameras
+- Its own cockpit, with screens in front of each pilot, backup dials that work, windows in the floor, and hook and landing cameras
 - The screens change with speed; `]` locks them
 - Battle damage with structure inside: leaking tanks, gearboxes that lose oil
 
@@ -19,7 +19,7 @@ This is a test variant.
 
 ![Battle damage](pictures/battle_damage.jpg)
 
-Multiplayer has been tested with two copies of the game on one PC, but not yet over the internet.
+Version 0.8.3 has been flown by two players over the internet. This version has been tested with two copies of the game on one PC.
 
 ## Install
 
