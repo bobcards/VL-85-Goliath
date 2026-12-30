@@ -44,7 +44,7 @@ namespace HeavyLift
         TextMeshProUGUI mode, warn1, warn2, balance, jetMode, jetLever, load1, load2, load3, sink, height, gearText;
         readonly TextMeshProUGUI[] rowText = new TextMeshProUGUI[4]; readonly Bar[] rowBar = new Bar[4]; readonly TextMeshProUGUI[] cell = new TextMeshProUGUI[6], cellName = new TextMeshProUGUI[6]; readonly Image[] cellBox = new Image[6];
         readonly TextMeshProUGUI[] rotorText = new TextMeshProUGUI[2], engText = new TextMeshProUGUI[4], jetText = new TextMeshProUGUI[2], gearCell = new TextMeshProUGUI[4], lamp = new TextMeshProUGUI[5]; readonly Bar[] rotorBar = new Bar[2]; readonly RectTransform[] jetBar = new RectTransform[2]; readonly Image[] jetImg = new Image[2], gearBox = new Image[4], lampBox = new Image[5];
-        RectTransform balanceMark, leverMark, sinkMark, bay; Image sinkImg, warnBox; readonly List<Image> boxes = new List<Image>(); string cells = ""; int[] station = new int[6];
+        RectTransform balanceMark, leverMark, sinkMark, bay, driftDot; TextMeshProUGUI drift; bool toldHover; string hoverKey; Image sinkImg, warnBox; readonly List<Image> boxes = new List<Image>(); string cells = ""; int[] station = new int[6];
 
         public override void Initialize(Aircraft a)
         {
@@ -106,7 +106,7 @@ namespace HeavyLift
             var r3 = Page("load", half2, strip, "LOAD", 0.93f); load1 = Text(r3, 90, 0, 154, 17, 13, "", TextAlignmentOptions.MidlineRight); Frame(r3, 8, 24, 234, 52, dim); bay = new GameObject("bay", typeof(RectTransform)).GetComponent<RectTransform>(); Put(bay, r3, 10, 26, 230, 48); load2 = Text(r3, 6, 80, 238, 17, 13, ""); load3 = Text(r3, 6, 101, 238, 18, 14, "");
             // Landing camera, slow, with the wheels and height written over it
             var r4 = Page("landing", PD, strip, null); landView = View(r4); Bar2(r4, 0, 17); Text(r4, 6, 0, 120, 17, 13, "LANDING"); gearText = Text(r4, 100, 0, 143, 17, 13, "", TextAlignmentOptions.MidlineRight);
-            Frame(r4, 95, 82, 60, 60, on * 0.7f, 1f); Box(r4, 124.5f, 82, 1, 60, on * 0.7f); Bar2(r4, 160, 76);
+            Frame(r4, 95, 82, 60, 60, on * 0.7f, 1f); Box(r4, 124.5f, 82, 1, 60, on * 0.7f); Box(r4, 95, 111.5f, 60, 1, on * 0.7f); driftDot = Box(r4, 121, 108, 8, 8, warn).rectTransform; drift = Text(r4, 6, 20, 238, 16, 13, "", TextAlignmentOptions.Center); Bar2(r4, 160, 76);
             Text(r4, 6, 162, 60, 13, 11.5f, "SINK RATE").color = dim; sink = Text(r4, 6, 175, 110, 20, 16, ""); Box(r4, 6, 197, 108, 4, faint); Box(r4, 60, 194, 2, 9, warn); Box(r4, 96, 194, 2, 9, bad); sinkImg = Box(r4, 6, 197, 0, 4, on); sinkMark = sinkImg.rectTransform;
             Text(r4, 134, 162, 60, 13, 11.5f, "HEIGHT").color = dim; height = Text(r4, 134, 175, 112, 20, 16, "");
             for (int i = 0; i < 4; i++) { float x = 4 + 61 * i; gearBox[i] = Box(r4, x, 206, 59, 27, faint); gearCell[i] = Text(r4, x, 206, 59, 27, 10f, "", TextAlignmentOptions.Center); }
@@ -147,6 +147,25 @@ namespace HeavyLift
         {
             if (!ready || ac == null || Time.time < next) return; next = Time.time + 0.1f;
             try { Draw(); } catch (Exception e) { ready = false; Plugin.Log.LogError("Cockpit pages stopped: " + e); }
+        }
+        // Coming in to land: which way you are sliding, and how to get auto hover to do the holding still. It only shows things; nothing here touches the controls.
+        void Guide(bool ground, bool hover, float agl, float v, float vy, List<(string, Color)> alarms)
+        {
+            var flat = Quaternion.Inverse(Quaternion.Euler(0, ac.transform.eulerAngles.y, 0)) * ac.rb.linearVelocity; float side = flat.x, ahead = flat.z, slide = Mathf.Sqrt(side * side + ahead * ahead);
+            var at = Vector2.ClampMagnitude(new Vector2(side, ahead) * 8f, 40f); driftDot.anchoredPosition = new Vector2(121 + at.x, -108 + at.y);
+            var c = agl > 40 || ground ? on : slide > 4f ? bad : slide > 1.5f ? warn : on; driftDot.GetComponent<Image>().color = c;
+            drift.text = ground ? "ON THE GROUND" : slide < 0.6f ? "HOLDING STILL" : $"DRIFT {(Mathf.Abs(side) > Mathf.Abs(ahead) ? side > 0 ? "RIGHT" : "LEFT" : ahead > 0 ? "FORWARD" : "BACK")} {slide:0.0} m/s"; drift.color = c;
+            if (ground) { if (v < 2f) toldHover = false; return; }
+            if (agl > 80f || v > 25f || agl < 2f) return;
+            if (hoverKey == null) hoverKey = HoverKey();
+            if (hover) alarms.Add((vy < -0.4f ? "AUTO HOVER - COMING DOWN" : "AUTO HOVER - LOWER THROTTLE TO LAND", on)); else alarms.Add(($"HOLD {hoverKey} FOR AUTO HOVER", on));
+            if (toldHover || hover || vy > 0.5f || !GameManager.IsLocalAircraft(ac)) return;
+            toldHover = true; SceneSingleton<AircraftActionsReport>.i?.ReportText($"Landing? Hold <b>{hoverKey}</b> for auto hover, then lower the throttle", 8f);
+        }
+        static string HoverKey()
+        {
+            try { var m = GameManager.playerInput.controllers.maps.GetFirstElementMapWithAction("Flight Assist", true); if (m != null && !string.IsNullOrEmpty(m.elementIdentifierName)) return m.elementIdentifierName.ToUpperInvariant(); } catch (Exception) { }
+            return "FLIGHT ASSIST";
         }
         void Draw()
         {
@@ -220,9 +239,10 @@ namespace HeavyLift
             float fall = Mathf.Max(0, -vy); sink.text = UnitConverter.ClimbRateReading(vy); height.text = UnitConverter.AltitudeReading(Mathf.Max(0, agl)); var sc = agl < 60 && fall > 5 ? bad : agl < 60 && fall > 3 ? warn : on; sink.color = sc; sinkImg.color = sc; sinkMark.sizeDelta = new Vector2(108 * Mathf.Clamp01(fall / 6f), 4);
             if (!ground && agl < 60 && fall > 5) alarms.Insert(0, ("SINK RATE", bad)); if (!ground && agl < 25 && v < 25 && vy < -0.3f && down1 + gone < 4) alarms.Insert(0, ("GEAR NOT DOWN", bad));
 
+            Guide(ground, hover, agl, v, vy, alarms);
             Lamp(0, "AUTO HOVER", hover, on); Lamp(1, "AUTO JETS", ac.flightAssist, on); Lamp(2, tc.Steadying ? "STEADY" : "BY HAND", tc.Steadying, on); Lamp(3, "RAMP", open, warn); Lamp(4, ac.Ignition ? "ENGINES" : "ENGINES OFF", ac.Ignition, on);
             // worst first
-            var show = alarms.OrderBy(q => q.Item2 == bad ? 0 : 1).ToList(); bool flash = Time.time % 1f < 0.6f;
+            var show = alarms.OrderBy(q => q.Item2 == bad ? 0 : q.Item2 == warn ? 1 : 2).ToList(); bool flash = Time.time % 1f < 0.6f;
             warn1.text = show.Count == 0 ? "ALL SYSTEMS NORMAL" : show[0].Item1; warn1.color = show.Count == 0 ? dim : flash || show[0].Item2 != bad ? show[0].Item2 : show[0].Item2 * 0.6f; warn2.text = show.Count < 2 ? "" : show.Count == 2 ? show[1].Item1 : $"{show[1].Item1}  +{show.Count - 2} MORE"; if (show.Count > 1) warn2.color = show[1].Item2; warnBox.color = show.Count == 0 ? faint : show[0].Item2 * 0.2f;
         }
         // The bay from above, nose to the left, with every vehicle or squad where it really stands.

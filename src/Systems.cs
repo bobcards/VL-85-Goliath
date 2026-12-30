@@ -169,7 +169,7 @@ namespace HeavyLift
     public class DamageLook : MonoBehaviour
     {
         struct Panel { public UnitPart part; public Renderer r; public TornSkin torn; public int shown; }
-        readonly List<Panel> panels = new List<Panel>(); Color paint = new Color(0.62f, 0.66f, 0.66f); MaterialPropertyBlock block; float next;
+        readonly List<Panel> panels = new List<Panel>(); Color paint = new Color(0.62f, 0.66f, 0.66f); MaterialPropertyBlock block; float next; Texture2D own;
         void Start() => Collect();
         void Collect()
         {
@@ -178,13 +178,20 @@ namespace HeavyLift
                 foreach (var r in p.GetComponentsInChildren<MeshRenderer>(true))
                     if (r.sharedMaterial != null && r.sharedMaterial.name.StartsWith("Goliath_skin") && r.GetComponentInParent<UnitPart>(true) == p) panels.Add(new Panel { part = p, r = r, torn = r.GetComponent<TornSkin>(), shown = 0 });
         }
-        public int SetPaint(Color c) { paint = c; Collect(); for (int i = 0; i < panels.Count; i++) Show(i, true); return panels.Count; }
-        void Update() { if (Time.time < next) return; next = Time.time + 0.4f; for (int i = 0; i < panels.Count; i++) Show(i, false); }
+        public int SetPaint(Color c, Texture2D picture = null) { paint = c; own = picture; Collect(); for (int i = 0; i < panels.Count; i++) Show(i, true); return panels.Count; }
+        Aircraft wearer; int worn = -1;
+        // Looks at the aircraft's own livery number, so it is right for other players, spare parts and the picker too.
+        void Wear()
+        {
+            if (wearer == null) wearer = GetComponent<Aircraft>(); if (wearer == null) return; var k = wearer.NetworkLiveryKey; int n = k.Type == LiveryKey.KeyType.Builtin ? k.Index : 1000; if (n == worn) return; worn = n;
+            var s = Liveries.For(wearer); int on = s != null ? SetPaint(s.main, s.Paint) : SetPaint(Liveries.Standard(n)); if (s != null) Liveries.Small(wearer, s.main); Plugin.Log.LogInfo($"Livery {n} {(s == null ? "standard" : s.name)} on {on} panels");
+        }
+        void Update() { if (Time.unscaledTime < next) return; next = Time.unscaledTime + 0.4f; Wear(); for (int i = 0; i < panels.Count; i++) Show(i, false); }
         void Show(int i, bool force)
         {
             var q = panels[i]; if (q.part == null || q.r == null) return; if (q.torn != null) q.torn.Show(q.part.hitPoints <= 55f); int stage = q.part.hitPoints > 85f ? 0 : q.part.hitPoints > 55f ? 1 : q.part.hitPoints > 10f ? 2 : 3; if (stage == q.shown && !force) return;
             if (block == null) block = new MaterialPropertyBlock(); q.r.GetPropertyBlock(block); float k = stage == 0 ? 1f : stage == 1 ? 0.9f : stage == 2 ? 0.72f : 0.5f;
-            block.SetColor("_BaseColor", new Color(paint.r * k, paint.g * k, paint.b * k, 1f)); block.SetTexture("_BaseMap", stage == 0 ? Hull.Paint : Hull.PaintHit); q.r.SetPropertyBlock(block); q.shown = stage; panels[i] = q;
+            bool pic = own != null && stage == 0; block.SetColor("_BaseColor", pic ? new Color(0.72f, 0.72f, 0.72f) : new Color(paint.r * k, paint.g * k, paint.b * k, 1f)); block.SetTexture("_BaseMap", pic ? own : stage == 0 ? Hull.Paint : Hull.PaintHit); q.r.SetPropertyBlock(block); q.shown = stage; panels[i] = q;
         }
     }
 }

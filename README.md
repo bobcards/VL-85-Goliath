@@ -13,13 +13,16 @@ This is a test variant.
 - Four pylons and a chin gun
 - Its own cockpit, with screens in front of each pilot, backup dials that work, windows in the floor, and hook and landing cameras
 - The screens change with speed; `]` locks them
+- Landing help on the screens: which way you drift, and the key for auto hover
 - Battle damage with structure inside: leaking tanks, gearboxes that lose oil
 
 ![The cockpit](pictures/cockpit.jpg)
 
+This cockpit picture is from 0.8.5. The frame, dials and switches changed in 0.8.7.
+
 ![Battle damage](pictures/battle_damage.jpg)
 
-Version 0.8.3 has been flown by two players over the internet. This version has been tested with two copies of the game on one PC.
+Version 0.8.3 has been flown by two players over the internet. Most of 0.8.6 was tested with two copies of the game on one PC. The new cockpit in 0.8.7 has not been tested in flight or in multiplayer yet.
 
 ## Install
 

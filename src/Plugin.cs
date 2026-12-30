@@ -13,11 +13,12 @@ namespace HeavyLift
 {
     // Adds a new aircraft: Tarantula hull, two big tandem rotors (UH-90 parts), two turbofans (C-75 parts).
     // Nothing in the game's own aircraft is changed; everything is done on copies.
-    [BepInPlugin("custom.heavylift", "Heavy Lift", "0.8.5")]
+    [BepInPlugin("custom.heavylift", "Heavy Lift", Greet.Version)]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
         internal static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> ScreenKey;
+        internal static ConfigEntry<bool> TellOthers;
         internal static ConfigEntry<float> PitchMix, YawMix, CyclicPitch, JetThrust, LiftNumber, YawForce, Steadiness, TailArea;
         void Awake()
         {
@@ -29,6 +30,7 @@ namespace HeavyLift
             TailArea = Config.Bind("Handling", "TailArea", 12f, "Square metres of tail surface that keeps the nose steady at speed; 0 is the old behaviour");
             Steadiness = Config.Bind("Handling", "Steadiness", 1f, "Hands-off help: 0 is none, 1 is normal, 2 is strong");
             ScreenKey = Config.Bind("Cockpit", "ScreenLock", new BepInEx.Configuration.KeyboardShortcut(KeyCode.RightBracket), "Switches the cockpit screens: by speed, always low speed, always cruise");
+            TellOthers = Config.Bind("Online", "TellPlayersWithoutTheMod", true, "When you host, players who join without the Goliath get one chat line saying what they need");
             JetThrust = Config.Bind("Power", "CruiseJetThrust", 55000f, "Thrust of each turbofan in newtons");
             LiftNumber = Config.Bind("Power", "RotorLift", 0.17f, "Lift strength of each rotor blade");
             var h = new Harmony("custom.heavylift");
@@ -38,7 +40,6 @@ namespace HeavyLift
             h.Patch(AccessTools.Method(typeof(Hangar), "CanSpawnAircraft"), prefix: hangar, postfix: clear);
             h.Patch(AccessTools.Method(typeof(HeloControlsFilter), "Filter"), prefix: new HarmonyMethod(typeof(TandemController), nameof(TandemController.Steady)) { priority = Priority.Low });
             h.Patch(AccessTools.Method(typeof(CargoManagerUI), "Initialize"), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.OldBoxes)));
-            h.Patch(AccessTools.Method(typeof(WeaponManager), "UpdateColorables"), postfix: new HarmonyMethod(typeof(Hull), nameof(Hull.Tint)));
             h.Patch(AccessTools.Method(typeof(AeroPart), "CheckAttachment"), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.HeldRudder)));
             h.Patch(AccessTools.Method(typeof(SwashRotor), "CheckCollisions"), prefix: new HarmonyMethod(typeof(Patches), nameof(Patches.OwnHub)));
             RotorWatch.Fit(h); Crash.Fit(h); BladeTalk.Fit(h);
@@ -47,7 +48,7 @@ namespace HeavyLift
             h.Patch(AccessTools.Method(typeof(CargoRamp), "FixedUpdate"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Tick))); h.Patch(AccessTools.Method(typeof(CargoRamp), "OpenDoor"), postfix: new HarmonyMethod(typeof(Ramp), nameof(Ramp.Opened)));
             h.Patch(AccessTools.Method(typeof(LandingGear), "BreakWheel"), postfix: new HarmonyMethod(typeof(Drop), nameof(Drop.LegOff)));
             foreach (var t in new[] { typeof(GroundVehicle), typeof(Container) }) h.Patch(AccessTools.Method(t, "InitializeUnit"), postfix: new HarmonyMethod(typeof(Drop), nameof(Drop.Appeared)));
-            Online.Install(h);
+            Online.Install(h); Greet.Fit(h); Shared.Fit(h);
             Log.LogInfo("Heavy Lift loaded.");
         }
     }
@@ -265,6 +266,7 @@ namespace HeavyLift
             d.unitName = "VL-85 Goliath"; d.code = "VL-85";  d.value = 200f; d.radarSize = 8f; d.visibleRange = 6500f; d.width = 30f; d.length = 52f; d.height = 9.5f; d.unitPrefab = go;
             d.description = "A heavy tandem-rotor transport helicopter with two turbofans, a wide ramp, heavy sling hook and custom flight computer.\n\nThis is a test variant.";
             d.aircraftParameters = UnityEngine.Object.Instantiate(HullDef.aircraftParameters); d.aircraftParameters.aircraftName = d.unitName; d.aircraftParameters.rankRequired = 3;   // the Tarantula is 2, the Mercator 4
+            Liveries.Add(d.aircraftParameters);
             Systems.Instruments(d.aircraftParameters, D("UtilityHelo1").aircraftParameters, root, holder.transform);
             d.aircraftInfo = new AircraftInfo { emptyWeight = 0, maxSpeed = 480, stallSpeed = 0, maneuverability = 2, maxWeight = 80000 };
             foreach (var l in d.aircraftParameters.StandardLoadouts) Pad(l.loadout); Pad(d.aircraftParameters.DefaultPlayerLoadout);

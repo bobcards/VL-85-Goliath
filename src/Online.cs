@@ -28,7 +28,7 @@ namespace HeavyLift
 
         public static void Announce(FactionHQ __instance)
         {
-            if (Builder.Def != null && __instance.IsServer && !__instance.restrictedAircraft.Contains(Mark)) __instance.restrictedAircraft.Add(Mark);
+            if (Builder.Def != null && __instance.IsServer && !__instance.restrictedAircraft.Contains(Mark)) { __instance.restrictedAircraft.Add(Mark); __instance.restrictedAircraft.Add(Greet.Mark); }
         }
 
         // False only while playing on someone else's server that doesn't have the Goliath.

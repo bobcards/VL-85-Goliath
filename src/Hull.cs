@@ -266,13 +266,5 @@ namespace HeavyLift
             foreach (var n in new[] { "_BaseMap", "_MainTex", "_BumpMap", "_MetallicGlossMap" }) if (Skin.HasProperty(n)) { Skin.SetTextureScale(n, Vector2.one); Skin.SetTextureOffset(n, Vector2.zero); }
             Skin.SetColor("_BaseColor", new Color(0.62f, 0.66f, 0.66f));
         }
-        // Follows the main colour of whatever paint scheme the aircraft wears.
-        public static void Tint(WeaponManager __instance, LiveryData liveryData)
-        {
-            if (__instance == null || liveryData == null || liveryData.Colors == null || liveryData.Colors.Length == 0) return;
-            var go = __instance.GetComponentInParent<TandemController>(true); if (go == null) return;
-            Color c = liveryData.Colors[0].Color; c.a = 1f; var look = go.GetComponent<DamageLook>();
-            Plugin.Log.LogInfo($"Hull colour {ColorUtility.ToHtmlStringRGB(c)} on {(look == null ? 0 : look.SetPaint(c))} panels");
-        }
     }
 }

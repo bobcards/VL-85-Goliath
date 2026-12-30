@@ -22,7 +22,7 @@ def tile(name,col,var,wear=None,much=0,metal=.5,shine=.5,brushed=0,bumps=None,gr
 yy,xx=np.mgrid[0:TS,0:TS]/TS*8.; cu,cv=xx%1-.5,yy%1-.5; sg=np.where((np.floor(xx)+np.floor(yy))%2>0,1,-1); al,ac=(cu+sg*cv)*.7071,(cu-sg*cv)*.7071
 TREAD=np.clip((1-((al/.42)**2+(ac/.11)**2))*2.5,0,1)      # raised bars of tread plate
 steel=(136,137,135)
-tile('panel',(88,92,94),.05,steel,.13,.04,.28,0); tile('edge',(108,111,112),.06,(142,143,141),.20,.10,.32,0); tile('black',(40,41,43),.07,(78,79,79),.09,.02,.24,0); tile('metal',(122,124,125),.06,(146,147,145),.22,.28,.36,.03)
+tile('panel',(70,74,76),.06,steel,.19,.08,.30,0); tile('edge',(104,107,107),.07,(158,159,156),.36,.18,.34,0); tile('black',(40,41,43),.07,(78,79,79),.09,.02,.24,0); tile('metal',(82,85,87),.06,(140,141,139),.24,.24,.35,.03)
 tile('yellow',(172,132,34),.07,steel,.20,.02,.30); tile('rubber',(22,22,23),.12,(40,39,38),.22,0,.18,grain=.6); tile('floor',(68,71,73),.10,steel,.26,.06,.26,.03); tile('red',(122,26,20),.07,steel,.18,.02,.32); tile('cloth',(66,70,58),.14,metal=0,shine=.12,grain=1.1); tile('dark',(9,10,11),.1,metal=0,shine=.25)
 tile('orange',(196,92,24),.05,metal=0,shine=.3); tile('tread',(60,62,64),.08,steel,.2,.06,.28,.03,TREAD)
 img=Image.fromarray(np.clip(im,0,255).astype('u1')); d=ImageDraw.Draw(img)
@@ -142,19 +142,31 @@ for s in(-1,1):
         slab('dash',at(x,.006,.015),.004,SH,.002,.001,.0005,'black','black','black',tilt=TILT)
 # middle column: warning handle, the two backup dials, screen lock
 slab('dash',at(0,.101,.008),.046,.020,.016,.004,.002,'red','red','red',tilt=TILT); slab('dash',at(0,-.006,.0008),.074,.190,.003,.006,.001,'black','black','edge',tilt=TILT)
-DF=Face('dash',at(0,0),TILT); PIV={'ball':at(0,.056,-.002),'needle_spd':at(0,.001,.007)}
-q=np.array([(a,b) for b in np.linspace(-90,90,17) for a in np.linspace(0,360,33)]); a_,b_=np.radians(q.T); v=np.c_[np.cos(b_)*np.cos(a_),np.sin(b_),np.cos(b_)*np.sin(a_)]; x0,y0,x1,y1=[k/N for k in LAB['ball']]; i=(np.arange(16)[:,None]*33+np.arange(32)).ravel(); T=np.r_[np.c_[i,i+1,i+34],np.c_[i,i+34,i+33]]; add('ball',PIV['ball']+v*.0222,facing(v,T,np.zeros(3)),uv=np.c_[x0+(x1-x0)*q[:,0]/360,y1+(y0-y1)*(q[:,1]+90)/180],soft=v)
-DF.ring(0,.056,.0225,0,.0045,.011,'metal'); DF.ring(0,.001,.0225,0,.0045,.011,'metal'); DF.ring(0,-.054,.0225,0,.0045,.011,'metal'); DF.say('spd',0,.001,.046,.046,.0032); DF.say('rpm',0,-.054,.046,.046,.0032); [DF.slab(e*.0155,.056,.0215,.010,.0018,.001,.0005,.0003,'orange','orange','orange') for e in(-1,1)]
+DF=Face('dash',at(0,0),TILT); PIV={'ball':at(0,.036,-.002)}
+q=np.array([(a,b) for b in np.linspace(-90,90,17) for a in np.linspace(0,360,33)]); a_,b_=np.radians(q.T); v=np.c_[np.cos(b_)*np.cos(a_),np.sin(b_),np.cos(b_)*np.sin(a_)]; x0,y0,x1,y1=[k/N for k in LAB['ball']]; i=(np.arange(16)[:,None]*33+np.arange(32)).ravel(); T=np.r_[np.c_[i,i+1,i+34],np.c_[i,i+34,i+33]]; add('ball',PIV['ball']+v*.0298,facing(v,T,np.zeros(3)),uv=np.c_[x0+(x1-x0)*q[:,0]/360,y1+(y0-y1)*(q[:,1]+90)/180],soft=v)
+DF.ring(0,.036,.0302,0,.0055,.012,'edge'); [DF.slab(e*.0205,.036,.0290,.013,.0022,.001,.0005,.0003,'orange','orange','orange') for e in(-1,1)]
+for y in(-.026,-.049): [DF.key(e*.0165,y,.026,.017) for e in(-1,1)]
+[DF.lamp(e*.0165,-.0085,.012,.004) for e in(-1,1)]
 def needle(name,at0,L):      # drawn straight up; the mod turns it
     PIV[name]=np.array(at0); n=Face(name,at0,0); n.slab(0,L*.36,0,.0022,L*1.05,.0012,.0008,.0004,'orange','orange','orange'); n.rod((0,0,-.002),(0,0,.003),.0032,.0028,'edge',10)
-needle('needle_spd',PIV['needle_spd'],.0175); needle('needle_rpm',at(0,-.054,.007),.0175)
+# a box on top of the dashboard, between the pilots: speed and rotor dials with switches either side, in sight while flying
+CP=Face('switches',at(0,.193,.004),TILT); CP.slab(0,0,-.050,.500,.092,.100,.012,.005,'panel'); CP.slab(0,0,.0008,.474,.070,.004,.007,.0014,'black'); CP.bolts([(x,y) for x in(-.235,-.08,.08,.235) for y in(-.0405,.0405)],.0002,.0030); C_=Face('switches',CP.p(0,0,.0028),TILT)
+for x,k in((-.0375,'spd'),(.0375,'rpm')): C_.say(k,x,0,.058,.058,.0010); C_.ring(x,0,.0285,0,.0055,.011); needle('needle_'+k,C_.p(x,0,.005),.0215)
+for s,ks,big in((-1,('FUEL','GEAR','HOIST'),'ARM'),(1,('LAND CAM','DE-ICE','TEST'),'LIGHTS')):
+    for i,k in enumerate(ks): x=s*(.098+.032*i); C_.toggle(x,.004,(1,-1,1)[i] if s<0 else (1,1,-1)[i]); C_.lamp(x,.0255,.010,.004); C_.say(k,x,-.0215,.029,.0070,.0012)
+    if s<0: C_.guard(s*.205,.006)
+    else: C_.knob(s*.205,.006,.0145,35)
+    C_.say(big,s*.205,-.0235,.029,.0070,.0012)
 slab('dash',at(0,-.094,.006),.030,.011,.010,.003,.0015,'black','black','edge',tilt=TILT); decal('dash','SCREEN LOCK',at(0,-.1085,.0024),.050,.0080,TILT)
 # a slim frame round each pair of screens, with small keys set into its lower bar the way real displays have them
 for s in(-1,1):
-    DF.slab(s*.4835,-.1085,.006,.880,.020,.014,.004,.002,'panel'); DF.slab(s*.4835,.1115,.004,.880,.010,.010,.003,.002,'panel')
-    for x in(s*.700,s*.267): [DF.slab(x+(i-3.5)*.048,-.1085,.0148,.027,.0115,.007,.002,.0014,'black','black','metal') for i in range(8)]
-    DF.bolts([(s*x,-.1085) for x in(.052,.4835,.915)],.0128,.0030)
-    slab('dash',at(s*.938,.0,-.036),.016,.262,.088,.010,.004,'panel','panel','edge',tilt=TILT); DF.bolts([(s*.938,.10),(s*.938,-.10)],.0082,.0036)
+    DF.slab(s*.4835,-.1110,.007,.884,.025,.020,.005,.003,'metal'); DF.slab(s*.4835,.1165,.007,.884,.018,.020,.004,.003,'metal')
+    for x,w in((.0475,.011),(.4835,.012),(.9200,.013)): DF.slab(s*x,.002,.007,w,.212,.020,.003,.0025,'metal')
+    for x in(s*.700,s*.267): [DF.slab(x+(i-3.5)*.048,-.1110,.0185,.027,.0125,.007,.002,.0014,'black','black','edge') for i in range(8)]
+    DF.bolts([(s*(.075+.1167*i),.1165) for i in range(8)],.0172,.0036); DF.bolts([(s*x,-.1110) for x in(.054,.4835,.913)],.0172,.0036)
+    slab('dash',at(s*.945,0,-.040),.030,.292,.118,.014,.006,'panel','panel','edge',tilt=TILT); DF.bolts([(s*.945,y) for y in(-.125,-.045,.045,.125)],.0192,.0048)
+    for x in(.275,.535,.785,.875): slab('dash',at(s*x,.1510,-.032),.014,.009,.118,.003,.0025,'black','black','edge',tilt=TILT)      # low ribs along the top
+    h=[at(s*x,y,.018) for x,y in((.330,.146),(.345,.176),(.475,.176),(.490,.146))]; tube('dash',h,.0075,'black'); [DF.slab(s*x,.149,.018,.030,.008,.028,.004,.002,'metal') for x in(.330,.490)]      # grab handle
 for s in(-1,1):      # struts from the back of the slab down to the nose frame, so it hangs on something
     for x in(.20,.50): rod('dash',(s*x,Y-.05,Z+.20),(s*x,-2.50,15.42),.016,t='panel'); slab('dash',(s*x,-2.495,15.42),.06,.05,.05,.01,.004,'metal','metal','edge')
 slab('dash',(0,-2.93,14.93),.50,.74,.16,.03,.008,'panel','panel','edge')      # closes the console where the old dashboard stood on it
@@ -220,11 +232,14 @@ K.guard(.096,-.056); K.say('HOIST',.096,-.082,.030,.0070,.0022); K.say('RAMP',.0
 PIV['ramp']=K.p(.040,-.056,0); G_=Face('ramp',PIV['ramp'],0); G_.slab(0,0,.020,.007,.006,.044,.002,.001,'metal'); G_.slab(0,0,.046,.026,.014,.014,.004,.002,'yellow'); [G_.slab(e*.007,0,.046,.004,.0145,.0145,.001,.0005,'dark','dark','dark') for e in(-1,1)]; K.slab(.040,-.056,.0016,.012,.056,.002,.002,.0005,'dark')
 # overhead, just behind the donor's own panel: lights, wipers and heating
 def roof(z): h=ray(IV,IT,.0,z,-2.0,-.9); return float(h.min())
-z0,z1=13.52,13.78; y0,y1=roof(z0),roof(z1); OT=-90+np.degrees(np.arctan2(y1-y0,z1-z0)); print('roof',round(y0,3),round(y1,3),'tilt',round(OT,1)); OF=Face('switches',(0,(y0+y1)/2-.004,(z0+z1)/2),OT); OF.slab(0,0,0,.300,.210,.012,.008,.002,'black'); OF.bolts([(x,y) for x in(-.140,.140) for y in(-.095,.095)],.006,.0036); O_=Face('switches',OF.p(0,0,.006),OT)
+z0,z1=13.52,13.78; y0,y1=roof(z0),roof(z1); OT=-90+np.degrees(np.arctan2(y1-y0,z1-z0)); print('roof',round(y0,3),round(y1,3),'tilt',round(OT,1)); OF=Face('switches',(0,(y0+y1)/2-.004,(z0+z1)/2),OT); OF.slab(0,0,0,.300,.210,.012,.008,.002,'panel'); OF.bolts([(x,y) for x in(-.140,.140) for y in(-.095,.095)],.006,.0036); O_=Face('switches',OF.p(0,0,.006),OT)
 for j in range(2): [O_.toggle(-.110+.0314*i,.060-.058*j,1 if (i+j)%3 else -1) for i in range(8)]
+for i in range(0,8,2): O_.lamp(-.110+.0314*i,.0885,.010,.004); O_.lamp(-.110+.0314*i,.0300,.010,.004)
 for i in range(4): O_.knob(-.095+.063*i,-.058,.013,-60+40*i)
 # throttle box: plain, with a few bolts
-B_=Face('dash',(TX-.0530,TY-.20,14.30),0,90); B_.slab(0,0,0,.70,.22,.006,.02,.002,'panel'); B_.bolts([(x,y) for x in(-.32,.32) for y in(-.085,.085)],.002,.005)
+B_=Face('dash',(TX-.0530,TY-.20,14.30),0,90); B_.slab(0,0,0,.72,.24,.008,.02,.003,'metal'); B_.bolts([(x,y) for x in(-.33,-.11,.11,.33) for y in(-.095,.095)],.004,.006)
+for i in range(6): B_.slab(-.29+.03*i,0,.004,.012,.13,.003,.006,.001,'dark'); B_.slab(-.275+.03*i,0,.006,.006,.14,.006,.002,.0015,'edge')
+B_.slab(.150,-.045,.005,.22,.045,.003,.004,.001,'black'); B_.say('VL-85 GOLIATH',.150,-.045,.20,.030,.0072); tube('dash',[B_.p(.05,.040,.004),B_.p(.065,.040,.036),B_.p(.235,.040,.036),B_.p(.25,.040,.004)],.0085,'black')
 [Face('dash',(0,-2.712,CZ),90).bolt(x,z,0,.006) for x in(-.082,.082) for z in(-.155,0,.155)]
 # armrests: a small panel behind each stick
 for s in(-1,1):
@@ -243,7 +258,9 @@ for s in(-1,1):
     for x in(1.36,1.24,1.10,.95,.80,.65,.52,.43):
         h=ray(*INN,s*x,13.24,-1.9,-.9)
         if len(h): top.append((s*x,float(h.min()),13.24))
-    print('hoop',len(pts),len(top)); beam('frames',pts+top,(0,0,1),.042,.020,'panel',(0,-2.1))
+    print('hoop',len(pts),len(top)); beam('frames',pts+top,(0,0,1),.055,.032,'panel',(0,-2.1))
+    top=[(s*x,float(h.min()),13.86) for x in np.linspace(1.12,.43,7) for h in [ray(*INN,s*x,13.86,-1.9,-.9)] if len(h)]
+    if len(top)>3: beam('frames',top,(0,0,1),.042,.024,'panel',(0,-2.1))
     hy=[float(ray(*INN,s*.62,z,-1.9,-.9).min()) for z in(13.36,13.60)]; tube('frames',[(s*.62,hy[0],13.36),(s*.62,hy[0]-.055,13.38),(s*.62,hy[1]-.055,13.58),(s*.62,hy[1],13.60)],.009,'black')      # overhead grab handle
 # ---------------------------------------------------------------- floor windows: cut through inner floor and outer skin, framed between the two
 def surf(names):
