@@ -16,9 +16,9 @@ This is a test variant.
 - Landing help on the screens: which way you drift, and the key for auto hover
 - Battle damage with structure inside: leaking tanks, gearboxes that lose oil
 
-![The cockpit](pictures/cockpit.jpg)
+![The cargo ramp open in flight](pictures/ramp.jpg)
 
-This cockpit picture is from 0.8.5. The frame, dials and switches changed in 0.8.7.
+![Two of the standard liveries](pictures/liveries.jpg)
 
 ![Battle damage](pictures/battle_damage.jpg)
 
