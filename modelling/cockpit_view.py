@@ -2,7 +2,7 @@
 import sys,pickle,os,numpy as np,moderngl
 from PIL import Image
 H,out=sys.argv[1:3]; a=[float(q) for q in sys.argv[3:9]] or [-.67,-1.98,14.12,0,-12,75]; extra=sys.argv[9] if len(sys.argv)>9 else None
-CK,TX=pickle.load(open(H+'/cockpit.pkl','rb')); W,HH=1280,720
+CK,TX=pickle.load(open(H+'/cockpit.pkl','rb')); W,HH=1600,900
 ctx=moderngl.create_standalone_context(); ctx.enable(moderngl.DEPTH_TEST)
 pr=ctx.program(vertex_shader='''#version 330
 in vec3 p;in vec3 n;in vec2 t;in vec4 c;uniform mat4 M;out vec3 N;out vec2 T;out vec4 C;out vec3 P;void main(){gl_Position=M*vec4(p,1);N=n;T=t;C=c;P=p;}''',fragment_shader='''#version 330
@@ -25,7 +25,7 @@ g=400.; draw([[-g,-60,-g],[g,-60,-g],[g,-60,g],[-g,-60,g]],[[0,2,1],[0,3,2]],Non
 glass=[]; pit=None
 if extra:
     sys.argv=[sys.argv[0],H,extra]; sys.path.insert(0,os.path.dirname(os.path.abspath(sys.argv[0]))); import cockpit as pit; D,SCR,WIN,BOX=pickle.load(open(extra+'/preview.pkl','rb'))
-    im=Image.open(extra+'/pit.png').convert('RGB'); tx['pit']=ctx.texture(im.size,3,im.tobytes())
+    im=Image.open(extra+'/pit.png').convert('RGB'); tx['pit']=ctx.texture(im.size,3,im.tobytes()); tx['pit'].build_mipmaps(); tx['pit'].anisotropy=16
 for q in CK:
     p,v,T,uv,mat,tex=q[:6]; v=np.asarray(v,float); T=np.asarray(T).reshape(-1,3); n=p.split('/')[-1].lower()
     if pit:
@@ -36,10 +36,12 @@ for q in CK:
             uv=U
     if len(T)==0 or 'warning' in n: continue
     if 'glass' in n: glass.append((v,T)); continue
-    draw(v,T,uv,tx.get(tex) if tex else None,(.05,.12,.10,1) if 'screen' in (n+mat.lower()) else ((.52,.54,.57,1) if pit and tex and 'cockpit' in tex else (1,1,1,1)) if tex else (.45,.49,.49,1))
+    draw(v,T,uv,tx.get(tex) if tex else None,(.05,.12,.10,1) if 'screen' in (n+mat.lower()) else (tuple(float(q) for q in os.environ.get('WALL','.36,.37,.385').split(','))+(1,) if pit and tex and 'cockpit' in tex else (1,1,1,1)) if tex else (.45,.49,.49,1))
 if pit:
+    for g in('needle_spd','needle_rpm'): D[g]=(pit.rot(D[g][0],pit.TILT,pit.PIV[g]),)+D[g][1:]
     for g,(v,n,u,T) in D.items(): glass.append((v,T)) if g=='hudglass' else draw(v,T,u,tx['pit'],(1,1,1,1))
-    for v,uv in SCR: draw(v,[(0,1,2),(0,2,3)],None,None,(.04,.13,.11,1))
+    sc=Image.open(os.environ['SCREENS']).convert('RGB'); sc=sc.transpose(Image.FLIP_TOP_BOTTOM); ts=ctx.texture(sc.size,3,sc.tobytes()); ts.build_mipmaps(); ts.anisotropy=16
+    for v,uv in SCR: draw(v,[(0,1,2),(0,2,3)],uv,ts,(1.3,1.3,1.3,1))
 ctx.enable(moderngl.BLEND); ctx.blend_func=moderngl.SRC_ALPHA,moderngl.ONE_MINUS_SRC_ALPHA; fb.depth_mask=False
 for v,T in glass: draw(v,T,None,None,(.5,.7,.75,.06))
 o=ctx.framebuffer([ctx.renderbuffer((W,HH),4)]); ctx.copy_framebuffer(o,fb); Image.frombytes('RGB',(W,HH),o.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM).save(out)

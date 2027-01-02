@@ -1,10 +1,11 @@
 # The Goliath's own cockpit pieces: slim dashboard, two wide screens, backup dials, jet levers, side sticks and floor windows.
 # cockpit.py <hull folder> <out folder>  ->  pit.bin (shapes + cuts), pit.png (paint), preview.pkl. Positions are the donor's cockpit; the mod moves them.
-import sys,pickle,struct,gzip,numpy as np
+import os,sys,pickle,struct,gzip,numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 H,OUT=sys.argv[1:3]; CK=pickle.load(open(H+'/cockpit.pkl','rb'))[0]; rng=np.random.default_rng(7); N=1024
-# ---------------------------------------------------------------- paint sheet: 4 x 4 tiles of 256 px, each tile is half a metre
-TILE={'panel':(0,0),'edge':(1,0),'black':(2,0),'metal':(3,0),'yellow':(0,1),'rubber':(1,1),'floor':(2,1),'red':(3,1),'cloth':(0,2),'dark':(1,2),'orange':(2,2),'tread':(3,2)}
+VAR=os.environ.get('VAR','A')
+# ---- paint sheet: 4 x 4 tiles of 256 px, each tile is half a metre
+TILE={'key':(3,2),'panel':(0,0),'edge':(1,0),'black':(2,0),'metal':(3,0),'yellow':(0,1),'rubber':(1,1),'floor':(2,1),'red':(3,1),'cloth':(0,2),'dark':(1,2),'orange':(2,2),'tread':(3,2)}
 X=2; TS=256*X      # the sheet is drawn at twice the size its positions are counted in
 def noise(n,o,sx=1):
     a=np.zeros((n,n))
@@ -22,9 +23,9 @@ def tile(name,col,var,wear=None,much=0,metal=.5,shine=.5,brushed=0,bumps=None,gr
 yy,xx=np.mgrid[0:TS,0:TS]/TS*8.; cu,cv=xx%1-.5,yy%1-.5; sg=np.where((np.floor(xx)+np.floor(yy))%2>0,1,-1); al,ac=(cu+sg*cv)*.7071,(cu-sg*cv)*.7071
 TREAD=np.clip((1-((al/.42)**2+(ac/.11)**2))*2.5,0,1)      # raised bars of tread plate
 steel=(136,137,135)
-tile('panel',(70,74,76),.06,steel,.19,.08,.30,0); tile('edge',(104,107,107),.07,(158,159,156),.36,.18,.34,0); tile('black',(40,41,43),.07,(78,79,79),.09,.02,.24,0); tile('metal',(82,85,87),.06,(140,141,139),.24,.24,.35,.03)
+tile('panel',(46,48,50),.07,(108,105,104),.10,.05,.28,0); tile('edge',(66,68,69),.08,(132,133,131),.30,.14,.30,0); tile('black',(28,29,30),.08,(62,59,59),.07,.02,.22,0); tile('metal',(58,60,62),.07,(124,121,119),.18,.18,.32,.03)
 tile('yellow',(172,132,34),.07,steel,.20,.02,.30); tile('rubber',(22,22,23),.12,(40,39,38),.22,0,.18,grain=.6); tile('floor',(68,71,73),.10,steel,.26,.06,.26,.03); tile('red',(122,26,20),.07,steel,.18,.02,.32); tile('cloth',(66,70,58),.14,metal=0,shine=.12,grain=1.1); tile('dark',(9,10,11),.1,metal=0,shine=.25)
-tile('orange',(196,92,24),.05,metal=0,shine=.3); tile('tread',(60,62,64),.08,steel,.2,.06,.28,.03,TREAD)
+tile('key',(92,95,96),.06,(150,151,149),.10,.02,.30,0); tile('orange',(196,92,24),.05,metal=0,shine=.3)
 img=Image.fromarray(np.clip(im,0,255).astype('u1')); d=ImageDraw.Draw(img)
 for _ in range(34):      # boot scuffs
     x,y=X*(512+rng.integers(4,220)),X*(256+rng.integers(4,240)); l,a=X*rng.integers(8,34),rng.normal(1.5,.4); d.line([x,y,min(766*X,x+l*np.cos(a)),min(510*X,y+l*np.sin(a))],fill=tuple([int(rng.integers(90,150))]*3),width=1)
@@ -48,6 +49,9 @@ def dial(kind,marks='0 1 2 3 4 5',unit='KM/H x100'):
                 if i%8==0: D.text((c+np.cos(a)*(c-108),c+np.sin(a)*(c-108)),marks.split()[i//8],fill=(225,225,218),font=font(50),anchor='mm')
             D.text((c,c+80),unit,fill=(170,170,165),font=font(34),anchor='mm')
     return f
+for k_ in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789': label('k'+k_,18,16,words(k_,50,(215,215,205)))
+for k_,w_ in(('r1','121.80'),('r2','HDG 360'),('r3','ALT 359'),('r4','SPD 250'),('r5','243.00')): label(k_,72,18,words(w_,58,(255,170,50)))
+for k_ in('COM 1','COM 2','NAV','IFF','FD','HDG','ALT','SPD','HOVER','MSTR'): label(k_,48,14,words(k_,40))
 label('rpm',128,128,dial('rpm','0 25 50 75 100 125','ROTOR %')); label('spd',128,128,dial('spd'))
 def ballmap(D,w,h):
     D.rectangle([0,0,w,h/2],fill=(52,112,164)); D.rectangle([0,h/2,w,h],fill=(112,74,38)); D.rectangle([0,h/2-5,w,h/2+5],fill=(240,240,235))
@@ -106,6 +110,28 @@ class Face:
     def guard(s,x,y): s.slab(x,y,.003,.024,.036,.006,.003,.0012,'black'); s.slab(x,y+.003,.012,.017,.027,.014,.003,.0016,'red','red','red'); s.slab(x,y-.012,.017,.017,.005,.006,.001,.0005,'edge')
     def knob(s,x,y,r=.014,turn=30): s.rod((x,y,-.001),(x,y,.003),r*1.22,r*1.15,'panel',20); s.rod((x,y,.004),(x,y,.020),r,r*.86,'black',14); q=np.radians(turn); s.slab(x+r*.42*np.sin(q),y+r*.42*np.cos(q),.0205,.0030,r*.8,.002,.0006,.0004,'orange','orange','orange',roll=-turn)
     def key(s,x,y,w=.021,h=.016,t='black'): s.slab(x,y,.004,w,h,.010,.0025,.0018,t,t,'panel' if t=='black' else t)
+    def ck(s,x,y,o,w,h,dep=.005,lab=None,t='black',g='keys'):
+        a,b=w/2,h/2; z_=min(.0011,w*.2,h*.2); c,d=a-z_,b-z_; v=np.array([s.p(x+i,y+j,o) for i,j in((-a,-b),(a,-b),(a,b),(-a,b))]+[s.p(x+i,y+j,o+dep) for i,j in((-c,-d),(c,-d),(c,d),(-c,d))]); m=v.mean(0)-(s.p(0,0,1)-s.p(0,0,0))*.01
+        for i in range(4): j=(i+1)%4; add(g,v,facing(v,np.array([(i,j,4+j),(i,4+j,4+i)]),m),'edge' if lab is None else t)
+        add(g,v,facing(v,np.array([(4,5,6),(4,6,7)]),m),t)
+        if lab: decal('backlit',lab,s.p(x,y,o+dep+.0004),min(w*.82,h*1.0),h*.80,s.t,s.y)
+    def kn(s,x,y,r=.010): s.rod((x,y,0),(x,y,.003),r*1.3,r*1.25,'edge',12); s.rod((x,y,.003),(x,y,.018),r,r*.84,'metal',12); s.ck(x,y+r*.45,.018,.0018,r*.8,.0008,t='orange')
+    def win(s,k,x,y,w,h,o=0): s.ck(x,y,o,w+.008,h+.008,.0035); decal('glow',k,s.p(x,y,o+.0044),w,h,s.t,s.y)
+    def mfd(s,x,y,w,h,rc,o=0,b=.0155,nt=5,ns=6,nb=5):
+        '''A display the way real ones are built: a deep black frame with keys all the way round the glass.'''
+        W_,H_=w+2*b,h+2*b; e=.006
+        for X_,Y_,w_,h_ in((0,(h+b)/2+e/4,W_,b),(0,-(h+b)/2-e/4,W_,b),((w+b)/2,0,b,H_),(-(w+b)/2,0,b,H_)): s.slab(x+X_,y+Y_,o+.010,w_,h_,.020,.003,.002,'black')
+        s.ck(x,y,o+.012,w+.002,h+.002,.001,t='dark'); glass(s.p(x,y,o+.0165),w,h,s.t,s.y,rc)
+        for i in range(nt): s.ck(x+(i-(nt-1)/2)*w/nt,y+(h+b)/2,o+.020,w/nt*.58,b*.56,.0045,t='key')
+        for i in range(nb): s.ck(x+(i-(nb-1)/2)*w/nb,y-(h+b)/2,o+.020,w/nb*.58,b*.56,.0045,t='key')
+        for i in range(ns): [s.ck(x+q*(w+b)/2,y+(i-(ns-1)/2)*h/ns,o+.020,b*.56,h/ns*.58,.0045,t='key') for q in(-1,1)]
+        for q in(-1,1): s.rod((x+q*(w+b)/2,y-(h+b)/2,o+.020),(x+q*(w+b)/2,y-(h+b)/2,o+.029),.0062,.0055,'edge',10)
+    def pad(s,x,y,w,h,nx,ny,o=0,start=0,leg=True):
+        s.slab(x,y,o,w,h,.006,.004,.0015,'panel'); L='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+        for j in range(ny):
+            for i in range(nx): s.ck(x+(i-(nx-1)/2)*(w-.008)/nx,y-(j-(ny-1)/2)*(h-.008)/ny,o+.003,(w-.008)/nx*.80,(h-.008)/ny*.76,.0045,'k'+L[(start+i+j*nx)%36] if leg else None)
+        [s.ck(x+p*(w/2-.0035),y+q*(h/2-.0035),o+.003,.004,.004,.0015,t='edge') for p in(-1,1) for q in(-1,1)]
+    def box(s,x,y,w,h,o=0): s.slab(x,y,o,w,h,.006,.004,.0015,'panel'); [s.rod((x+p*(w/2-.006),y+q*(h/2-.006),o+.003),(x+p*(w/2-.006),y+q*(h/2-.006),o+.0048),.0032,.0030,'edge',8) for p in(-1,1) for q in(-1,1)]
     def lamp(s,x,y,w=.010,h=.006): s.slab(x,y,.002,w+.005,h+.005,.006,.0015,.001,'black'); s.slab(x,y,.0052,w,h,.003,.001,.0006,'orange','orange','orange',g='glow')
     def say(s,k,x,y,w,h,o=.0009): decal('backlit',k,s.p(x,y,o),w,h,s.t,s.y)
     def ring(s,x,y,r,o=.0,wide=.006,high=.013,t='edge',k=28):
@@ -128,49 +154,88 @@ def beam(g,pts,across,w,h,t='panel',mid=(0,-2.2),every=1):
 SCR=[]
 def glass(c,w,h,tilt,yaw,rect):      # a screen face; rect is its place in the 1024 x 512 picture, from the top left
     v=rot(rot(np.array([(-w/2,-h/2,0),(w/2,-h/2,0),(w/2,h/2,0),(-w/2,h/2,0)]),tilt,0,0),yaw,0,1)+c; x,y,a,b=rect; SCR.append((v,np.array([(x,y+b),(x+a,y+b),(x+a,y),(x,y)])/[1024,512]*[1,-1]+[0,1]))
-# ---- dashboard: one slim slab across, a hood over it, two wide screens, dials between and outside
-TILT=-11.; Y,Z=-2.30,14.82; W,HI=1.86,.250
+# ---- dashboard, laid out like the V-22: square displays with keys round them, a control strip on the hood, standby dials in the middle
+TILT=9.; Y,Z=-2.300,14.82; W,HI=1.90,.236
 at=lambda x,y,out=0:rot(np.array([[x,y,-out]]),TILT,0,0)[0]+[0,Y,Z]
-slab('dash',(0,Y,Z+.045),W,HI,.09,.035,.006,tilt=TILT)
-slab('dash',at(0,HI/2+.014,-.03),W+.05,.018,.14,.008,.004,'black','black','edge',tilt=TILT)      # hood lip
-slab('dash',(0,Y-.01,Z+.17),1.36,HI-.09,.2,.03,.006,'black','black','black',tilt=TILT)            # boxes behind it
-SW_,SH=.415,.194
-# four screens: each pilot has the flight page straight ahead and the second page beside it; the copilot's are copies
-for s in(-1,1):
-    for x,rc in((s*.700,(4,4,504,236)),(s*.267,(516,4,504,236))):
-        slab('dash',at(x,.006,.006),SW_+.014,SH+.026,.014,.010,.004,'black','black','edge',tilt=TILT); glass(at(x,.006,.0145),SW_,SH,TILT,0,rc)
-        slab('dash',at(x,.006,.015),.004,SH,.002,.001,.0005,'black','black','black',tilt=TILT)
-# middle column: warning handle, the two backup dials, screen lock
-slab('dash',at(0,.101,.008),.046,.020,.016,.004,.002,'red','red','red',tilt=TILT); slab('dash',at(0,-.006,.0008),.074,.190,.003,.006,.001,'black','black','edge',tilt=TILT)
-DF=Face('dash',at(0,0),TILT); PIV={'ball':at(0,.036,-.002)}
-q=np.array([(a,b) for b in np.linspace(-90,90,17) for a in np.linspace(0,360,33)]); a_,b_=np.radians(q.T); v=np.c_[np.cos(b_)*np.cos(a_),np.sin(b_),np.cos(b_)*np.sin(a_)]; x0,y0,x1,y1=[k/N for k in LAB['ball']]; i=(np.arange(16)[:,None]*33+np.arange(32)).ravel(); T=np.r_[np.c_[i,i+1,i+34],np.c_[i,i+34,i+33]]; add('ball',PIV['ball']+v*.0298,facing(v,T,np.zeros(3)),uv=np.c_[x0+(x1-x0)*q[:,0]/360,y1+(y0-y1)*(q[:,1]+90)/180],soft=v)
-DF.ring(0,.036,.0302,0,.0055,.012,'edge'); [DF.slab(e*.0205,.036,.0290,.013,.0022,.001,.0005,.0003,'orange','orange','orange') for e in(-1,1)]
-for y in(-.026,-.049): [DF.key(e*.0165,y,.026,.017) for e in(-1,1)]
-[DF.lamp(e*.0165,-.0085,.012,.004) for e in(-1,1)]
-def needle(name,at0,L):      # drawn straight up; the mod turns it
-    PIV[name]=np.array(at0); n=Face(name,at0,0); n.slab(0,L*.36,0,.0022,L*1.05,.0012,.0008,.0004,'orange','orange','orange'); n.rod((0,0,-.002),(0,0,.003),.0032,.0028,'edge',10)
-# a box on top of the dashboard, between the pilots: speed and rotor dials with switches either side, in sight while flying
-CP=Face('switches',at(0,.193,.004),TILT); CP.slab(0,0,-.050,.500,.092,.100,.012,.005,'panel'); CP.slab(0,0,.0008,.474,.070,.004,.007,.0014,'black'); CP.bolts([(x,y) for x in(-.235,-.08,.08,.235) for y in(-.0405,.0405)],.0002,.0030); C_=Face('switches',CP.p(0,0,.0028),TILT)
-for x,k in((-.0375,'spd'),(.0375,'rpm')): C_.say(k,x,0,.058,.058,.0010); C_.ring(x,0,.0285,0,.0055,.011); needle('needle_'+k,C_.p(x,0,.005),.0215)
-for s,ks,big in((-1,('FUEL','GEAR','HOIST'),'ARM'),(1,('LAND CAM','DE-ICE','TEST'),'LIGHTS')):
-    for i,k in enumerate(ks): x=s*(.098+.032*i); C_.toggle(x,.004,(1,-1,1)[i] if s<0 else (1,1,-1)[i]); C_.lamp(x,.0255,.010,.004); C_.say(k,x,-.0215,.029,.0070,.0012)
-    if s<0: C_.guard(s*.205,.006)
-    else: C_.knob(s*.205,.006,.0145,35)
-    C_.say(big,s*.205,-.0235,.029,.0070,.0012)
-slab('dash',at(0,-.094,.006),.030,.011,.010,.003,.0015,'black','black','edge',tilt=TILT); decal('dash','SCREEN LOCK',at(0,-.1085,.0024),.050,.0080,TILT)
-# a slim frame round each pair of screens, with small keys set into its lower bar the way real displays have them
-for s in(-1,1):
-    DF.slab(s*.4835,-.1110,.007,.884,.025,.020,.005,.003,'metal'); DF.slab(s*.4835,.1165,.007,.884,.018,.020,.004,.003,'metal')
-    for x,w in((.0475,.011),(.4835,.012),(.9200,.013)): DF.slab(s*x,.002,.007,w,.212,.020,.003,.0025,'metal')
-    for x in(s*.700,s*.267): [DF.slab(x+(i-3.5)*.048,-.1110,.0185,.027,.0125,.007,.002,.0014,'black','black','edge') for i in range(8)]
-    DF.bolts([(s*(.075+.1167*i),.1165) for i in range(8)],.0172,.0036); DF.bolts([(s*x,-.1110) for x in(.054,.4835,.913)],.0172,.0036)
-    slab('dash',at(s*.945,0,-.040),.030,.292,.118,.014,.006,'panel','panel','edge',tilt=TILT); DF.bolts([(s*.945,y) for y in(-.125,-.045,.045,.125)],.0192,.0048)
-    for x in(.275,.535,.785,.875): slab('dash',at(s*x,.1510,-.032),.014,.009,.118,.003,.0025,'black','black','edge',tilt=TILT)      # low ribs along the top
-    h=[at(s*x,y,.018) for x,y in((.330,.146),(.345,.176),(.475,.176),(.490,.146))]; tube('dash',h,.0075,'black'); [DF.slab(s*x,.149,.018,.030,.008,.028,.004,.002,'metal') for x in(.330,.490)]      # grab handle
+DF=Face('dash',at(0,0),TILT); PIV={}; SW=Face('switches',at(0,0),TILT)
+slab('dash',at(0,0,-.050),W,HI,.10,.030,.006,'panel','black','edge',tilt=TILT); slab('dash',at(0,-.01,-.17),1.50,HI-.07,.18,.03,.006,'black','black','black',tilt=TILT)
+PG=[(4,4,250,236),(258,4,250,236),(516,4,250,236),(770,4,250,236)]; RY=-.012
+def ballgeo(c,r):
+    q=np.array([(a,b) for b in np.linspace(-90,90,17) for a in np.linspace(0,360,33)]); a_,b_=np.radians(q.T); v=np.c_[np.cos(b_)*np.cos(a_),np.sin(b_),np.cos(b_)*np.sin(a_)]; x0,y0,x1,y1=[k/N for k in LAB['ball']]; i=(np.arange(16)[:,None]*33+np.arange(32)).ravel(); T=np.r_[np.c_[i,i+1,i+34],np.c_[i,i+34,i+33]]; PIV['ball']=c; add('ball',c+v*r,facing(v,T,np.zeros(3)),uv=np.c_[x0+(x1-x0)*q[:,0]/360,y1+(y0-y1)*(q[:,1]+90)/180],soft=v)
+def ball(F,x,y,r):
+    F.slab(x,y,.001,r*2.5,r*2.5,.008,.006,.0015,'black'); ballgeo(F.p(x,y,-.002),r*.98); F.ring(x,y,r,0,.006,.014,'edge'); [F.ck(x+e*r*.68,y,r+.002,r*.44,.0022,.0008,t='orange') for e in(-1,1)]
+def needle(name,at0,L): PIV[name]=np.array(at0); n=Face(name,at0,0); n.slab(0,L*.36,0,.0024,L*1.05,.0012,.0008,.0004,'orange','orange','orange'); n.rod((0,0,-.002),(0,0,.003),.0032,.0028,'edge',10)
+def clock(F,x,y,r,k,nd=None,g=None): F.slab(x,y,.004,r*2.45,r*2.45,.008,.005,.0015,'metal'); F.say(k,x,y,r*2,r*2,.0088); F.ring(x,y,r*.96,.007,.005,.008,'edge'); nd and needle(nd,F.p(x,y,.0125),r*.74)
+if VAR=='C':      # the wide pairs at the size they are now, each pair in one frame
+    for e in(-1,1):
+        for x,rc in((e*.7065,PG[:2]),(e*.2755,PG[2:])):
+            r_=(rc[0][0],4,504,236); DF.mfd(x,RY,.398,.186,r_,0,.0150,10,6,10); DF.slab(x,RY,.011,.006,.186,.006,.001,.0008,'black')
+    CW=.110
+else:
+    for e in(-1,1):
+        q=sorted((.2085+.2075*k)*e for k in range(4)); rc=PG if e<0 else PG; rc=[PG[0],PG[1],PG[2],PG[3]] if e<0 else [PG[2],PG[3],PG[0],PG[1]]
+        for x,r_ in zip(q,rc): DF.mfd(x,RY,.1765,.1665,r_)
+    CW=.190
+# middle of the dashboard
+DF.slab(0,RY,.002,CW,.204,.006,.004,.0015,'black')
+if VAR=='C': ball(DF,0,.050,.033); [DF.ck(e*.026,y,.005,.040,.016,.005,k,g='keys') for y,a in((-.010,('FD','HDG')),(-.032,('ALT','SPD'))) for e,k in zip((-1,1),a)]; DF.say('SCREEN LOCK',0,-.072,.060,.0095,.006); DF.ck(0,-.090,.005,.040,.014,.005,t='key')
+elif VAR=='A':
+    ball(DF,-.040,.043,.034); DF.slab(.0485,.043,.003,.082,.084,.010,.004,.002,'black'); DF.ck(.0485,.043,.008,.074,.074,.0015,t='dark'); glass(DF.p(.0485,.043,.0112),.0715,.0715,TILT,0,(770,250,160,160))
+    clock(DF,-.044,-.056,.034,'spd','needle_spd'); clock(DF,.046,-.056,.034,'rpm','needle_rpm'); DF.ck(0,-.103,.005,.040,.011,.005,t='key')
+else:
+    ball(DF,0,.040,.040); [DF.win(k,e*.071,.066,.034,.011,.005) for e,k in((-1,'r3'),(1,'r4'))]; [DF.ck(e*.071,.040-.020*i,.005,.032,.014,.005,k) for e,a in((-1,('FD','HDG')),(1,('ALT','SPD'))) for i,k in enumerate(a)]
+    DF.pad(0,-.060,.178,.076,8,3,.005)
+# hood with its control strip: a raised middle and slimmer wings, as on the Osprey
+HY=HI/2
+slab('dash',at(0,HY+.022,-.055),W+.02,.046,.17,.016,.006,'panel','black','edge',tilt=TILT)
+DF.slab(0,HY+.030,.012,.66,.070,.060,.008,.004,'panel'); HF=Face('switches',at(0,HY+.030,.042),TILT); HF.slab(0,0,.0005,.640,.056,.003,.004,.001,'black')
+for e in(-1,1):
+    DF.slab(e*.630,HY+.022,.008,.585,.046,.045,.008,.004,'panel'); G2=Face('switches',at(e*.630,HY+.022,.0305),TILT); G2.slab(0,0,.0005,.565,.034,.003,.004,.001,'black')
+    G2.win('r1' if e<0 else 'r5',0,0,.110,.016); [G2.kn(q,0,.0095) for q in(-.090,.090)]; [G2.ck(q,0,.002,.022,.018,.006,t='key') for q in(-.262,-.232,.232,.262)]; [G2.toggle(q,0,1) for q in(-.190,-.160,-.130,.130,.160,.190)]
+if VAR=='B':      # a row of small round dials, as on the NH90
+    for x,k,nd in((-.275,'spd','needle_spd'),(-.212,'rpm','needle_rpm'),(.212,'spd',None),(.275,'rpm',None)): clock(HF,x,0,.0235,k,nd)
+    X0=.160
+else: X0=.290
+HF.slab(0,0,.002,.346,.0560,.006,.004,.002,'black'); HF.ck(0,0,.005,.334,.0500,.0012,t='dark'); glass(HF.p(0,0,.0076),.330,.0495,TILT,0,(4,250,400,60)); n_=4; HF.slab(-.305,0,.002,.018,.046,.010,.003,.002,'red','red','red'); HF.slab(.305,0,.002,.018,.046,.010,.003,.002,'red','red','red')
+for e in(-1,1):
+    xs=np.linspace(.190,.280,n_)
+    for i,x in enumerate(xs): (HF.kn(e*x,-.008,.0095) if i%2 else [HF.ck(e*x,y_,.002,.020,.014,.005,t='key') for y_ in(-.016,.003)]); HF.ck(e*x,.0205,.002,.020,.009,.003,t='key' if i%3 else 'orange')
+for e in(-1,1): slab('dash',at(e*.955,.004,-.045),.022,HI+.03,.125,.020,.005,'panel','panel','edge',tilt=TILT); DF.bolts([(e*.955,y) for y in(-.10,0,.10)],.0185,.0042)
+# cables and boxes under the dashboard, open to see as in the real ones
+for e in(-1,1):
+    for i in range(5): z_=14.90+.022*i; tube('dash',[(e*(.27+.02*i),-2.46,z_),(e*(.36+.03*i),-2.425,z_+.02),(e*(.62+.03*i),-2.43-.006*i,z_+.03),(e*(.86-.01*i),-2.40,z_+.02)],.0065 if i%2 else .009,'rubber' if i!=2 else 'metal',7)
+    slab('dash',(e*.40,-2.445,14.93),.13,.050,.12,.006,.003,'metal','black','edge'); slab('dash',(e*.68,-2.440,14.95),.17,.040,.12,.006,.003,'black','black','edge')
 for s in(-1,1):      # struts from the back of the slab down to the nose frame, so it hangs on something
     for x in(.20,.50): rod('dash',(s*x,Y-.05,Z+.20),(s*x,-2.50,15.42),.016,t='panel'); slab('dash',(s*x,-2.495,15.42),.06,.05,.05,.01,.004,'metal','metal','edge')
-slab('dash',(0,-2.93,14.93),.50,.74,.16,.03,.008,'panel','panel','edge')      # closes the console where the old dashboard stood on it
-slab('dash',(0,-2.60,14.90),.44,.10,.14,.02,.006,'black','panel','edge',tilt=-20)
+slab('dash',(0,-2.96,14.90),.48,.72,.16,.03,.008,'panel','panel','edge')      # closes the console where the old dashboard stood on it
+ST=51.3; SK=Face('stack',(0,(-2.418-2.695)/2,(14.795+14.455)/2),ST); SL=.440
+SK.slab(0,0,-.060,.480,SL,.120,.012,.005,'panel','black'); SK.slab(0,0,.0005,.462,SL-.016,.003,.006,.001,'black')
+for e in(-1,1): SK.slab(e*.2345,0,.002,.012,SL,.016,.003,.002,'metal')      # edge rails
+def cdu(x,y,w=.140):
+    SK.slab(x,y+.052,.004,w,.078,.014,.004,.002,'black'); SK.ck(x,y+.055,.011,w*.66,.052,.002,t='dark'); [SK.say(k,x,y+.069-.014*i,w*.52,.012,.0135) for i,k in enumerate(('r1','r2','r5'))]
+    [SK.ck(x+q*w*.41,y+.055+(i-1.5)*.014,.011,.010,.009,.0045,t='key') for q in(-1,1) for i in range(4)]; SK.pad(x,y-.032,w,.084,6,5,.002)
+if VAR=='A':      # one big display in the middle, keypads under it, radios either side
+    SK.mfd(0,.083,.214,.202,(516,250,250,236),0,.0165,6,6,6)
+    for e in(-1,1):
+        SK.box(e*.1785,.140,.100,.110,.002); SK.win('r1' if e<0 else 'r5',e*.1785,.172,.072,.016,.005); [SK.kn(e*.1785+q,.136,.0100) for q in(-.026,.026)]; [SK.ck(e*.1785+q*.024,.105,.005,.019,.014,.005,t='key') for q in(-1,0,1)]
+        SK.box(e*.1785,.030,.100,.100,.002); [SK.ck(e*.1785+q*.024,.060-.019*j,.005,.020,.0145,.005,t='key') for q in(-1,0,1) for j in range(2)]; [SK.kn(e*.1785+q,.005,.0095) for q in(-.030,0,.030)]
+        SK.pad(e*.1155,-.098,.222,.118,10,6,.002,0,e<0)
+    SK.box(0,-.187,.450,.048,.002); [SK.kn(x,-.187,.0095) for x in np.linspace(-.20,.20,9)[::2]]; [SK.ck(x,-.187,.005,.022,.018,.006,t='key') for x in np.linspace(-.20,.20,9)[1::2]]
+elif VAR=='B':      # three packed columns
+    for e in(-1,1): cdu(e*.1545,.115); SK.box(e*.1545,-.010,.140,.060,.002); SK.win('r1' if e<0 else 'r5',e*.1545,.006,.100,.014,.005); [SK.kn(e*.1545+q,-.021,.0085) for q in(-.05,-.017,.017,.05)]; SK.pad(e*.1545,-.082,.140,.076,6,4,.002,12); SK.box(e*.1545,-.168,.140,.088,.002); [SK.kn(e*.1545+q,-.150,.0095) for q in(-.045,0,.045)]; [SK.ck(e*.1545+(q-2)*.026,-.190,.005,.021,.016,.005,t='key' if q!=1 else 'orange') for q in range(5)]
+    SK.box(0,.165,.160,.090,.002); [SK.ck((i-2.5)*.025,.188-.020*j,.005,.021,.015,.005,t='key') for i in range(6) for j in range(2)]; [SK.kn(q,.140,.0085) for q in(-.055,-.018,.018,.055)]
+    SK.box(0,.070,.160,.092,.002); [SK.kn(q,.088-.036*j,.0120) for q in(-.048,0,.048) for j in range(2)]
+    SK.box(0,-.022,.160,.086,.002); SK.win('r2',0,.004,.110,.015,.005); [SK.ck((i-2.5)*.025,-.024-.020*j,.005,.021,.015,.005,t='key') for i in range(6) for j in range(2)]
+    SK.pad(0,-.108,.160,.078,7,4,.002,5); SK.box(0,-.182,.160,.062,.002); [SK.toggle((i-3)*.021,-.180,1 if i%3 else -1) for i in range(7)]
+else:      # two small keypad displays side by side over the radios
+    for e in(-1,1): cdu(e*.117,.125,.215); SK.box(e*.117,-.010,.215,.072,.002); SK.win('r1' if e<0 else 'r5',e*.117,.010,.110,.016,.005); [SK.kn(e*.117+q,.010,.0095) for q in(-.085,.085)]; [SK.ck(e*.117+(q-3.5)*.025,-.026,.005,.021,.015,.005,t='key') for q in range(8)]
+    SK.box(0,-.100,.450,.092,.002); [SK.kn(q,-.083,.0115) for q in np.linspace(-.19,.19,8)]; [SK.ck(q,-.122,.005,.024,.016,.005,t='key') for q in np.linspace(-.20,.20,13)]
+    SK.box(0,-.182,.450,.060,.002); [SK.toggle(q,-.180,1 if i%3 else -1) for i,q in enumerate(np.linspace(-.20,.20,14))]
+# panels beside the jet levers and the switches, so no bare deck is left
+DK=Face('switches',(0,-2.7155,0),90)
+for e in(-1,1):
+    for z,h in((14.375,.120),(14.245,.120)): DK.box(e*.1475,z,.094,h,.002); [DK.kn(e*.1475+q,z+.030,.0085) for q in(-.029,0,.029)]; [DK.ck(e*.1475+(q-1.5)*.021,z-.008-.022*j,.005,.0175,.016,.005,t='key' if (q+j)%4 else 'orange') for q in range(4) for j in range(2)]
+    DK.pad(e*.1655,13.960,.064,.190,2,8,.002,7)
 # ---- centre console top: jet levers in a gate, and the load screen
 CT=[q for q in CK if q[0].endswith('cockpit_internal') and len(q[2])>1000][0]; IV,IT=np.asarray(CT[1],float),np.asarray(CT[2]).reshape(-1,3)
 def ray(v,T,x,z,lo=-9,hi=9):
@@ -187,7 +252,7 @@ for k,z in(('FWD',.150),('REV',-.150),('JETS',.0)): decal('dash',k,(0,-2.7112,CZ
 TX=-.303; print('console left/right of the middle',np.round(ray(IV,IT,TX,14.3),2),np.round(ray(IV,IT,-TX,14.3),2))
 TY=float(ray(IV,IT,-TX,14.3,-3.2,-2.3).max()); slab('dash',(TX,(TY-3.3)/2,14.30),.105,TY+3.3,.86,.012,.006,'panel','panel','edge'); slab('dash',(TX,TY+.0006,14.30),.022,.62,.002,.01,.0005,'dark','dark','dark',tilt=90)
 # status lamps on the console's sloped front
-glass(rot(np.array([[0,0,-.0715]]),-20,np.zeros(3))[0]+[0,-2.60,14.90],.40,.060,-20,0,(4,250,400,60))
+
 # head-up glass for each pilot: a thin pane in a light frame on the hood
 for s in(-1,1):
     for e in(-1,1): rod('dash',(s*.655+e*.085,Y+.150,Z+.03),(s*.655+e*.085,Y+.255,Z+.075),.0045,t='black',k=8)
@@ -296,7 +361,7 @@ def groups(v,T):
     g=l[t[:,0]]; L=np.full(len(k),9e9)[:,None]*np.ones(3); 
     lo=np.full((len(k),3),9e9); hi=-lo; [np.minimum.at(lo,g,k[t[:,q]]) or np.maximum.at(hi,g,k[t[:,q]]) for q in range(3)]; return lo[g],hi[g]
 # boxes: a separate piece of the donor's interior goes when it fits wholly inside one of these
-BOX=[((-.70,-2.70,14.78),(.70,-2.05,15.22)),((-.135,-2.90,14.0),(.135,-2.45,14.52))]
+BOX=[((-.70,-2.70,14.78),(.70,-2.05,15.22)),((-.26,-2.80,14.42),(.26,-2.40,15.0)),((-.135,-2.90,14.0),(.135,-2.45,14.52))]
 def keep(p,v,T):
     n=p.split('/')[-1]
     if n=='tacScreen': return np.zeros(len(T),bool)

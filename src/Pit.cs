@@ -49,7 +49,7 @@ namespace HeavyLift
             var bumps = Map(bump, "goliath_pit_bumps"); var shine = Map(gloss, "goliath_pit_shine"); UnityEngine.Object.Destroy(rel); tex.Compress(true); tex.Apply(false, true);
             var paint = new Material(Hull.Skin) { name = "goliath_pit" }; paint.SetTexture("_BaseMap", tex); paint.SetTexture("_MainTex", tex); paint.SetTexture("_BumpMap", bumps); paint.SetTexture("_MetallicGlossMap", shine); paint.SetColor("_BaseColor", Color.white);
             // The donor's walls lose their plaster-like grain and take a sheen.
-            var dark = new Material(wall) { name = "goliath_walls", color = new Color(0.80f, 0.81f, 0.82f) * wall.color }; if (dark.HasProperty("_BumpScale")) dark.SetFloat("_BumpScale", 0.18f * wall.GetFloat("_BumpScale"));
+            var dark = new Material(wall) { name = "goliath_walls", color = new Color(0.62f, 0.63f, 0.645f) * wall.color }; if (dark.HasProperty("_BumpScale")) dark.SetFloat("_BumpScale", 0.18f * wall.GetFloat("_BumpScale"));
             var flat = new Texture2D(4, 4, TextureFormat.RGBA32, true, true) { name = "goliath_wall_shine" }; flat.SetPixels32(Enumerable.Repeat(new Color32(8, 8, 8, 76), 16).ToArray()); flat.Apply(); if (dark.HasProperty("_MetallicGlossMap") && dark.GetTexture("_MetallicGlossMap") != null) dark.SetTexture("_MetallicGlossMap", flat); else { dark.SetFloat("_Metallic", 0.03f); dark.SetFloat("_Smoothness", 0.30f); }
             Plugin.Log.LogInfo($"Cockpit metal: walls {wall.shader.name} [{string.Join(" ", wall.shaderKeywords)}] bump {wall.GetFloat("_BumpScale"):0.0}, new parts [{string.Join(" ", paint.shaderKeywords)}]");
             foreach (var r in Find(root, "cockpit").GetComponentsInChildren<MeshRenderer>(true)) if (r.sharedMaterials.Contains(wall)) r.sharedMaterials = r.sharedMaterials.Select(m => m == wall ? dark : m).ToArray();
@@ -70,7 +70,7 @@ namespace HeavyLift
             }
             if (panes == 0) throw new Exception("no floor windows were cut");
 
-            foreach (var n in new[] { "dash", "arms", "switches", "frames" }) Add(n, inside, shapes[n].mesh, paint, shapes[n].at);
+            foreach (var n in new[] { "dash", "stack", "keys", "arms", "switches", "frames" }) Add(n, inside, shapes[n].mesh, paint, shapes[n].at);
             var lampFrom = root.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name == "warningLights").sharedMaterial; var glow = new Material(lampFrom) { name = "goliath_lamps" }; glow.mainTexture = null; glow.color = new Color(1f, 0.42f, 0.06f); if (glow.HasProperty("_EmissionColor")) { glow.EnableKeyword("_EMISSION"); glow.SetColor("_EmissionColor", new Color(1f, 0.36f, 0.04f) * 0.7f); }
             // Dials and labels are lit softly from behind, by their own picture.
             var lit = new Material(lampFrom) { name = "goliath_backlit" }; lit.mainTexture = tex; lit.color = Color.white; if (lit.HasProperty("_EmissionColor")) { lit.EnableKeyword("_EMISSION"); lit.SetTexture("_EmissionMap", tex); lit.SetColor("_EmissionColor", Color.white * 0.45f); }
@@ -163,7 +163,7 @@ namespace HeavyLift
     public class LiveDials : MonoBehaviour
     {
         public Aircraft aircraft; public Transform ball, speed, rotor, ramp; Quaternion home; bool begun; float lever = -1f; TandemController rotors; BayDoor door;
-        static readonly Quaternion Dash = Quaternion.Euler(-11f, 0, 0), Deck = Quaternion.Euler(90f, 0, 0), Eyes = Quaternion.Euler(17f, 0, 0);      // the ball is set for eyes looking down at it from the seats
+        static readonly Quaternion Dash = Quaternion.Euler(9f, 0, 0), Deck = Quaternion.Euler(90f, 0, 0), Eyes = Quaternion.Euler(17f, 0, 0);      // the ball is set for eyes looking down at it from the seats
         void Begin() { begun = true; home = ball.localRotation; rotors = aircraft.GetComponentInChildren<TandemController>(true); door = aircraft.weaponManager.hardpointSets.First(h => h.name == "Cargo Bay").hardpoints[0].GetCargoDoor(); }
         static Quaternion Point(float share) => Quaternion.Euler(0, 0, 130f - 260f * Mathf.Clamp01(share));
         void LateUpdate()

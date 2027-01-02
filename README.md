@@ -11,10 +11,15 @@ This is a test variant.
 - Six-blade rotors that slow down at high speed
 - Lifts heavy vehicles on the sling
 - Four pylons and a chin gun
-- Its own cockpit, with screens in front of each pilot, backup dials that work, windows in the floor, and hook and landing cameras
+- Its own cockpit, laid out like the V-22 Osprey's: square screens in front of each pilot, backup dials that work, windows in the floor, and hook and landing cameras
+- A large hook camera in the middle that stays on at any speed
 - The screens change with speed; `]` locks them
 - Landing help on the screens: which way you drift, and the key for auto hover
 - Battle damage with structure inside: leaking tanks, gearboxes that lose oil
+
+![The cockpit, drawn outside the game](pictures/cockpit_drawing.jpg)
+
+*The cockpit. This is a drawing made outside the game, not a screenshot.*
 
 ![The cargo ramp open in flight](pictures/ramp.jpg)
 
@@ -22,7 +27,7 @@ This is a test variant.
 
 ![Battle damage](pictures/battle_damage.jpg)
 
-Version 0.8.3 has been flown by two players over the internet. Most of 0.8.6 was tested with two copies of the game on one PC. The new cockpit in 0.8.7 has not been tested in flight or in multiplayer yet.
+Version 0.8.3 has been flown by two players over the internet. Most of 0.8.6 was tested with two copies of the game on one PC. The new cockpit in 0.8.8 has not been tested in flight or in multiplayer yet.
 
 ## Install
 

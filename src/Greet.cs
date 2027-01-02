@@ -16,7 +16,7 @@ namespace HeavyLift
     // Everyone with the mod says hello to a host that has it. Whoever stays silent gets one private chat line, which the plain game can show.
     class Greet : MonoBehaviour
     {
-        public const string Version = "0.8.7";
+        public const string Version = "0.8.8";
         public const string Mark = "#heavylift-hello";      // tells joining players that this host understands the hello
         struct Hello { public string Version; }
 

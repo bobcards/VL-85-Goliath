@@ -12,10 +12,10 @@ namespace HeavyLift
     public class Computer : HUDApp
     {
         // Where each screen's glass sits in the 1024 x 512 picture, from the top left.
-        // Two wide screens, each split in half, and a strip of lamps on the console.
-        static readonly Rect PA = new Rect(4, 4, 250, 236), PB = new Rect(258, 4, 250, 236), PC = new Rect(516, 4, 250, 236), PD = new Rect(770, 4, 250, 236), Strip = new Rect(4, 250, 400, 60);
+        // Square displays, a strip of lamps in the hood, a large hook camera in the middle and a small standby window beside the horizon ball.
+        static readonly Rect PA = new Rect(4, 4, 250, 236), PB = new Rect(258, 4, 250, 236), PC = new Rect(516, 4, 250, 236), PD = new Rect(770, 4, 250, 236), Strip = new Rect(4, 250, 400, 60), Big = new Rect(516, 250, 250, 236), Standby = new Rect(770, 250, 160, 160);
         const float FastAt = 43f, SlowAt = 38f;      // m/s: about 155 and 137 km/h, apart so the screens do not flicker between the two
-        bool fast; int held; GameObject[] slowSet, fastSet; GameObject mapPane, hookPane, targetPicture; RawImage hookView, landView; Eye hookEye, landEye; TextMeshProUGUI clock, hookLine, setText, threat1, threat2, threat3;
+        bool fast; int held; GameObject[] slowSet, fastSet; GameObject mapPane, hookPane, targetPicture; RawImage hookView, landView, bigView; Eye hookEye, landEye; readonly TextMeshProUGUI[] spare = new TextMeshProUGUI[3]; TextMeshProUGUI clock, hookLine, bigLine, setText, threat1, threat2, threat3;
         Aircraft ac; TandemController tc; Canvas canvas; TextMeshProUGUI font; float next, slow, burn, lastFuel, lastFuelAt; bool ready;
         Color on, warn, bad, dim, faint;
         UnitCargo cargo; SlingloadHook hook; LandingGear[] gear; TurbineEngine[] engines; UnitPart frontPart, rearPart; UnitPart[] jetPart; bool[] gearGone; BayDoor ramp; int fits;
@@ -119,6 +119,10 @@ namespace HeavyLift
             slowSet = new[] { hookPane, r3.gameObject, r4.gameObject }; fastSet = new[] { mapPane, r2.gameObject, r6.gameObject };
             // Lamps on the console
             var r5 = Page("lamps", Strip, F("wingAngleGauge"), null); for (int i = 0; i < 5; i++) { lampBox[i] = Box(r5, 4 + 79 * i, 4, 76, 26, faint); lamp[i] = Text(r5, 4 + 79 * i, 4, 76, 26, 11.5f, "", TextAlignmentOptions.Center); } setText = Text(r5, 4, 33, 392, 22, 14, "", TextAlignmentOptions.Center);
+            // The large middle screen keeps the hook camera up at any speed
+            var r7 = Page("bighook", Big, F("wingAngleGauge"), null); bigView = View(r7); Frame(r7, 105, 98, 40, 40, on * 0.8f, 1f); Box(r7, 124.5f, 88, 1, 60, on * 0.8f); Box(r7, 95, 117.5f, 60, 1, on * 0.8f); Bar2(r7, 0, 17); Text(r7, 6, 0, 120, 17, 13, "HOOK CAMERA"); Bar2(r7, 214, 22); bigLine = Text(r7, 4, 214, 242, 22, 13.5f, "", TextAlignmentOptions.Center);
+            // Height, speed and heading beside the horizon ball
+            var r8 = Page("standby", Standby, F("wingAngleGauge"), null); for (int i = 0; i < 3; i++) { Text(r8, 7, 8 + 50 * i, 50, 44, 18, new[] { "ALT", "SPD", "HDG" }[i]).color = dim; spare[i] = Text(r8, 40, 8 + 50 * i, 113, 44, 24, "", TextAlignmentOptions.MidlineRight); }
             foreach (var e in a.partLookup.Where(p => p != null).SelectMany(p => p.GetComponentsInChildren<Eye>(true)).Distinct()) if (e.which == "hook") hookEye = e; else landEye = e;
             Plugin.Log.LogInfo($"Cockpit pages: canvas {((RectTransform)canvas.transform).rect.size}, left {was}, cameras {hookEye != null}/{landEye != null}"); Pick();
         }
@@ -130,7 +134,7 @@ namespace HeavyLift
             float v = ac.speed; fast = held == 1 ? false : held == 2 ? true : fast ? v > SlowAt : v > FastAt; bool hooking = hook != null && hook.deployState != SlingloadHook.DeployState.Retracted, target = targetPicture != null && targetPicture.activeSelf && !hooking;
             foreach (var g in slowSet) Show(g, g == hookPane ? !fast && !target : !fast); foreach (var g in fastSet) Show(g, g == mapPane ? fast || target : fast);
             if (clock != null) clock.enabled = !target; setText.text = held == 0 ? (fast ? "SCREENS: AUTO - CRUISE" : "SCREENS: AUTO - LOW SPEED") : held == 1 ? "SCREENS: LOCKED LOW SPEED" : "SCREENS: LOCKED CRUISE"; setText.color = held == 0 ? dim : on;
-            bool inside = CameraStateManager.cameraMode == CameraMode.cockpit; Look(hookView, hookEye, inside && hookPane.activeSelf); Look(landView, landEye, inside && !fast);
+            bool inside = CameraStateManager.cameraMode == CameraMode.cockpit; Look(hookView, hookEye, inside && hookPane.activeSelf); Look(bigView, hookEye, inside); Look(landView, landEye, inside && !fast);
         }
         static void Show(GameObject g, bool on) { if (g.activeSelf != on) g.SetActive(on); }
         void Look(RawImage i, Eye e, bool on) { if (e == null) { i.texture = null; i.color = Color.black; } else if (on) { i.texture = e.Watch(); i.color = new Color(0.5f, 0.55f, 0.5f); } }
@@ -223,7 +227,8 @@ namespace HeavyLift
             }
             else { load3.text = "HOOK STOWED"; load3.color = dim; }
 
-            hookLine.text = load3.text; hookLine.color = load3.color;
+            hookLine.text = bigLine.text = load3.text; hookLine.color = bigLine.color = load3.color;
+            spare[0].text = UnitConverter.AltitudeReading(Mathf.Max(0, agl)); spare[1].text = UnitConverter.SpeedReading(v); spare[2].text = $"{Mathf.RoundToInt(ac.transform.eulerAngles.y) % 360:000}";
             var inbound = ac.GetMissileWarningSystem().knownMissiles.Where(q => q != null).OrderBy(q => (q.transform.position - ac.transform.position).sqrMagnitude).ToList(); threat1.text = inbound.Count == 0 ? "NONE" : inbound.Count == 1 ? "1 MISSILE" : $"{inbound.Count} MISSILES"; threat1.color = inbound.Count == 0 ? dim : bad;
             if (inbound.Count == 0) threat2.text = threat3.text = "---"; else { var to = inbound[0].transform.position - ac.transform.position; var lo = ac.transform.InverseTransformDirection(to); threat2.text = UnitConverter.DistanceReading(to.magnitude); threat3.text = $"{(Mathf.RoundToInt(Mathf.Atan2(lo.x, lo.z) * Mathf.Rad2Deg / 30f) + 11) % 12 + 1} O'CLOCK"; alarms.Insert(0, ("MISSILE - " + threat3.text, bad)); } threat2.color = threat3.color = inbound.Count == 0 ? dim : bad;
 
